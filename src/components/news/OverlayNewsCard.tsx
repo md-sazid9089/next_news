@@ -45,8 +45,8 @@ export function OverlayNewsCard({
           )}
         </div>
         <Tag
-          className={`headline ${styles.overlayTitle}`}
-          style={{ fontSize: titleSize, lineHeight: `${titleSize}px`, letterSpacing: tracking ? `${tracking}px` : undefined }}
+          className={`headline ${titleSize === 28 ? 'headline-28' : ''} ${styles.overlayTitle}`}
+          style={{ fontSize: titleSize, lineHeight: `${titleSize}px`, letterSpacing: `calc(${tracking ?? 0}px + var(--headline-track))` }}
         >
           {prefix && (
             <>

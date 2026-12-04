@@ -3,7 +3,7 @@
 .section { margin-bottom: var(--section-spacing); }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--section-gap); }
 .column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.item { padding-bottom: 28px; border-bottom: 1px solid var(--color-border); }
+.item { padding-bottom: 20px; border-bottom: 1px solid var(--color-border); }
 .item:last-child { border-bottom: 0; }
 @media (max-width: 1024px) {
   .grid { grid-template-columns: 1fr; gap: 40px; }

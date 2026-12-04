@@ -20,6 +20,8 @@ export interface StandardNewsCardProps {
   time?: 'relative' | 'date';
   /** Render text block above the image (ICYMI side cards). */
   imageBelow?: boolean;
+  /** Gap between headline, metadata and intro (12px by default; the Spotlight small cards use 24px). */
+  contentGap?: number;
   className?: string;
 }
 
@@ -38,6 +40,7 @@ export function StandardNewsCard({
   showSection = true,
   time = 'relative',
   imageBelow,
+  contentGap,
   className,
 }: StandardNewsCardProps) {
   return (
@@ -45,7 +48,7 @@ export function StandardNewsCard({
       {showImage && (
         <ArticleImage image={article.image} aspect={aspect} sizes={sizes} href={articleHref(article)} priority={priority} />
       )}
-      <div className={styles.content}>
+      <div className={styles.content} style={contentGap ? { gap: contentGap } : undefined}>
         <Headline article={article} as={as} size={titleSize} tracking={tracking} />
         {article.byline && <div className={`meta ${styles.byline}`}>{article.byline}</div>}
         <NewsMetadata article={article} showSection={showSection} time={time} />

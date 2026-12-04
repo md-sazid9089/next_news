@@ -1,11 +1,13 @@
 /* Measured: links Inter 12px/16px 600 uppercase #475467, padding 17px 10px 18px;
    1x10px #d3d6db separators; dropdown white, padding 6px 0, 28px rows, shadow. */
 .nav { min-width: 0; }
-.list { display: flex; align-items: center; }
-.item { position: relative; display: flex; align-items: center; }
-.item + .item::before {
+.list { display: flex; align-items: center; gap: 10px; }
+/* Reference structure (measured): li is a flex row (gap 10px) holding the link and a 1x10px separator;
+   the ul adds another 10px gap, so item pitch = link width + 21px. The last item has no separator. */
+.item { position: relative; display: flex; align-items: center; gap: 10px; }
+.item:not(:last-child)::after {
   content: '';
-  width: 1px; height: 10px; margin-right: 10px;
+  width: 1px; height: 10px;
   background: var(--color-border);
 }
 .link {
@@ -15,17 +17,21 @@
   font-family: var(--font-ui); font-size: var(--fs-nav); font-weight: 600; line-height: 16px;
   text-transform: uppercase; color: var(--color-muted); white-space: nowrap;
 }
-.link::after {
-  content: '';
-  position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px;
-  background: var(--color-headline);
-  transform: scaleX(0); transition: transform 0.2s ease;
-}
 .caret { transition: transform 0.2s ease; }
+
+/* Responsive tiers measured on the reference: >=1600px links are 5px wider (12.5px padding); <=1279px the bar
+   uses 11px type, 6px padding and tighter gaps. The reference keeps the wide tier down to 1280px, which pushes its
+   profile and menu icons off-screen below ~1352px; this clone switches to the compact tier at 1351px instead. */
+@media (min-width: 1600px) {
+  .link { padding-inline: 12.5px; }
+}
+@media (max-width: 1351px) {
+  .list { gap: 6px; }
+  .item { gap: 5px; }
+  .link { padding-inline: 6px; font-size: 11px; }
+}
 .item:hover .link,
 .item:focus-within .link { color: var(--color-headline); }
-.item:hover .link::after,
-.item:focus-within .link::after { transform: scaleX(1); }
 .item:hover .caret,
 .item:focus-within .caret { transform: rotate(180deg); }
 
@@ -47,8 +53,3 @@
 
 .compact .link { padding-top: 19px; padding-bottom: 20px; }
 
-@media (max-width: 1279px) {
-  .link { padding-inline: 7px; }
-  .item + .item::before { margin-right: 7px; }
-  .link::after { left: 7px; right: 7px; }
-}

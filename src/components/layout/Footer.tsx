@@ -41,7 +41,7 @@ export function Footer() {
             </ul>
           </div>
         </div>
-        <nav aria-label="Footer" className={styles.nav}>
+        <nav aria-label="Footer">
           <ul className={styles.links}>
             {footerLinks.map((l) => (
               <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
@@ -53,8 +53,9 @@ export function Footer() {
             © 2026 Educational clone <span aria-hidden="true">|</span> Built for teaching frontend layout
           </p>
           <p className={styles.notice}>
-            Unofficial educational project. Not affiliated with, endorsed by, or connected to The Daily Star. All
-            articles, people and advertisements are fictional demonstration content; photographs are AI-generated.
+            Unofficial educational project: not affiliated with, endorsed by, or connected to The Daily Star. All articles,
+            people and advertisements are fictional demonstration content and photographs are AI-generated, so this page
+            must not be mistaken for the publication.
           </p>
         </div>
       </div>

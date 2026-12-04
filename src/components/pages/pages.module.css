@@ -46,7 +46,7 @@
 .article { min-width: 0; }
 .articleTitle { font-size: var(--fs-lead); line-height: 44px; color: var(--color-title); margin-bottom: 20px; }
 .byline { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--color-border); }
-.authorLine { font-family: var(--font-headline); font-stretch: 80%; font-size: 17px; color: var(--color-headline); margin-bottom: 6px; }
+.authorLine { font-family: var(--font-headline); font-size-adjust: var(--headline-xratio); letter-spacing: var(--headline-track); font-weight: var(--hw-medium); font-size: 17px; color: var(--color-headline); margin-bottom: 6px; }
 .authorLine a:hover { text-decoration: underline; }
 .share {
   display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 0;
@@ -58,7 +58,7 @@
 .body p { font-family: var(--font-body); font-size: var(--fs-body); line-height: 25.5px; color: var(--color-text); margin-bottom: 20px; }
 .body .disclaimer { font-size: 14px; line-height: 20px; color: var(--color-copyright); border-top: 1px solid var(--color-border); padding-top: 16px; }
 .railTitle {
-  font-family: var(--font-headline); font-stretch: var(--headline-stretch); font-size: 24px; font-weight: 700;
+  font-family: var(--font-headline); font-size-adjust: var(--headline-xratio); letter-spacing: var(--headline-track); font-size: 24px; font-weight: var(--hw-bold);
   color: var(--color-title); padding-bottom: 12px; border-bottom: 1px solid var(--color-border-light); margin: 0 0 16px;
 }
 .articleRight .railTitle { margin-top: 24px; }

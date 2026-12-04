@@ -14,6 +14,8 @@ interface Props {
   showSection?: boolean;
   time?: 'relative' | 'date';
   showIntro?: boolean;
+  /** Gap between headline, author and metadata (reference uses 12px, or 20px in Feature). */
+  contentGap?: number;
   className?: string;
 }
 
@@ -27,12 +29,13 @@ export function TextNewsCard({
   showSection = true,
   time = 'relative',
   showIntro,
+  contentGap,
   className,
 }: Props) {
   const author = showAuthor ? getAuthor(article.authorId) : undefined;
   return (
     <article className={`${styles.card} ${styles.textCard} ${className ?? ''}`}>
-      <div className={styles.content}>
+      <div className={styles.content} style={contentGap ? { gap: contentGap } : undefined}>
         <Headline article={article} as={as} size={titleSize} tracking={tracking} />
         {author && (
           <div className={`meta ${styles.author}`}>

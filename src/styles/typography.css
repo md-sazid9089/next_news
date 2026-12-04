@@ -1,8 +1,9 @@
 /* Shared typographic primitives mirroring the reference .card-title / .card-info classes. */
 .headline {
   font-family: var(--font-headline);
-  font-stretch: var(--headline-stretch);
-  font-weight: 500;
+  font-size-adjust: var(--headline-xratio);
+  letter-spacing: var(--headline-track);
+  font-weight: var(--hw-medium);
   color: var(--color-headline);
   line-height: 1;
   margin: 0;
@@ -36,4 +37,9 @@
   padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0);
   white-space: nowrap; border: 0;
+}
+
+/* Measured: every 28px headline is 22px/22px with 0.03em tracking at 1024px and below. */
+@media (max-width: 1024px) {
+  .headline-28 { font-size: 22px !important; line-height: 22px !important; letter-spacing: calc(0.66px + var(--headline-track)) !important; }
 }

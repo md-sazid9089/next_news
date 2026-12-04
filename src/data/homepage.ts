@@ -6,7 +6,7 @@ export const homepage = {
   mastheadStories: ['m1', 'm2'],
   topNews: ['t1', 't2', 't3', 't4', 't5', 't6', 't7'],
   lead: 'lead',
-  carousel: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'],
+  carousel: ['c1', 'c2', 'c3', 'c4', 'c5'],
   supporting: { withImage: ['s1', 's2'], textOnly: ['s3', 's4'] },
   spotlight: { large: ['sp1', 'sp2'], small: ['sp3', 'sp4', 'sp5', 'sp6'] },
   categoryColumns: [

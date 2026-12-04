@@ -15,7 +15,7 @@
 .textCard { gap: 0; }
 
 /* ---------- lead ---------- */
-.lead { gap: 20px; }
+.lead { gap: 20px; padding-bottom: 12px; }
 @media (max-width: 1024px) {
   .leadTitle { font-size: var(--fs-lead-mobile) !important; line-height: var(--fs-lead-mobile) !important; }
   .lead { gap: 16px; }
@@ -30,7 +30,7 @@
 .compact { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .compactThumb { position: relative; flex: none; width: var(--thumb-header); height: var(--thumb-header); overflow: hidden; background: var(--color-border-light); }
 .compactPlay { position: absolute; left: 8px; bottom: 8px; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.6)); }
-.compactTitle { font-size: var(--fs-header-story); line-height: 16px; letter-spacing: 0.48px; }
+h2.compactTitle { font-size: var(--fs-header-story); line-height: 16px; letter-spacing: calc(0.48px + var(--headline-track)); }
 
 /* ---------- overlay ---------- */
 .overlay { position: relative; overflow: hidden; background: #1b1b1b; width: 100%; }
@@ -38,7 +38,7 @@
 .overlay:hover .overlayImg { transform: scale(1.03); }
 .overlayContent {
   position: absolute; inset: 0;
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 12px;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 16px;
   color: var(--color-white);
 }
 .overlayFeature { background-image: var(--overlay-feature); }
@@ -48,14 +48,9 @@
 
 /* ---------- video ---------- */
 .video { gap: 20px; }
-.videoPlay { position: absolute; left: 12px; bottom: 12px; pointer-events: none; filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.5)); }
-.videoDuration {
-  position: absolute; right: 10px; bottom: 10px; pointer-events: none;
-  font-family: var(--font-ui); font-size: 11px; font-weight: 600; color: #fff;
-  background: rgb(0 0 0 / 0.6); padding: 2px 6px;
-}
-.video .content { gap: 16px; }
-.videoTitle { font-weight: 400 !important; font-stretch: 85% !important; }
+.videoPlay { position: absolute; left: 8px; bottom: 8px; pointer-events: none; filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.5)); }
+.video .content { gap: 12px; }
+.videoTitle { padding-bottom: 20px; }
 @media (max-width: 640px) {
   .videoTitle { font-size: 22px !important; line-height: 24px !important; }
 }

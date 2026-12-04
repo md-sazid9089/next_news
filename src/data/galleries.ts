@@ -34,8 +34,8 @@ export const galleries: Gallery[] = days.map((day, i) => {
   const photos = rotate(pool, i % pool.length).slice(0, 6);
   return {
     id: `g${i + 1}`,
-    slug: `photo-diary-${stamp.replace(/\./g, '-')}`,
-    title: `Photo Diary (${stamp})`,
+    slug: `todays-gallery-${stamp.replace(/\./g, '-')}`,
+    title: `Today's Gallery (${stamp})`,
     publishedAt: minutesAgo(i * 1440 + 120),
     cover: photos[0]!,
     photos,

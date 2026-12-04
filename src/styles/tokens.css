@@ -5,11 +5,19 @@
  */
 :root {
   /* Typography families (substitutes documented in DESIGN_SYSTEM.md) */
-  --font-headline: var(--font-headline-serif), 'Times New Roman', serif; /* ref: Denton Condensed (proprietary) */
+  --font-headline: var(--font-headline-serif), 'Times New Roman', serif; /* ref: Denton Condensed (proprietary) -> substitute */
   --font-body: var(--font-ibm-plex-serif), Georgia, serif;                   /* ref: IBM Plex Serif (measured) */
   --font-ui: var(--font-inter), system-ui, sans-serif;                       /* ref: Inter (measured) */
   --font-wordmark: var(--font-unifraktur), 'Old English Text MT', serif;      /* educational wordmark recreation */
-  --headline-stretch: 66%;  /* condensed width axis to approximate Denton Condensed */
+  /* Fitted from the typography lab (research/TYPOGRAPHY_COMPARISON.md). Libre Caslon Condensed x-height is 0.525em
+     vs Denton Condensed 0.500em: font-size-adjust normalises it. Tracking compensates the remaining width gap. */
+  --headline-xratio: 0.5;
+  --headline-track: -0.0186em;
+  /* Weight mapping by ink density: Denton 300/400/500/700 -> Libre Caslon Condensed 400/500/650/700 */
+  --hw-light: 400;
+  --hw-regular: 500;
+  --hw-medium: 650;
+  --hw-bold: 700;
 
   /* Colours (measured) */
   --color-text: #28303b;          /* rgb(40,48,59) body text */

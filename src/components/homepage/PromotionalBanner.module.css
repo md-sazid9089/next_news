@@ -1,3 +1,8 @@
-/* Measured: row margin 24px; image 1400x92 at 1440. */
+/* Measured: desktop strip 1400x92 at 1440; the mobile creative is ~3.7:1 (366x98 at 390). Spacing below is 49px. */
 .banner { margin: 24px 0 49px; }
-@media (max-width: 1024px) { .banner { margin-bottom: 32px; } }
+.mobile { display: none; }
+@media (max-width: 767px) {
+  .desktop { display: none; }
+  .mobile { display: block; }
+}
+@media (max-width: 1024px) { .banner { margin-bottom: 49px; } }

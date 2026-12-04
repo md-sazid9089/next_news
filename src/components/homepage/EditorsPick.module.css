@@ -3,17 +3,17 @@
 .section { min-width: 0; }
 .list { counter-reset: pick; display: flex; flex-direction: column; gap: 20px; }
 .item {
-  counter-increment: pick; display: flex; align-items: center; min-height: 84px;
+  counter-increment: pick; display: flex; align-items: center; gap: 12px; min-height: 84px;
   padding-bottom: 20px; border-bottom: 1px solid var(--color-border-light);
 }
 .item:last-child { border-bottom: 0; }
 .item::before {
   content: counter(pick); flex: none; width: 64px; padding-left: 20px;
-  font-family: var(--font-headline); font-stretch: var(--headline-stretch);
-  font-size: var(--fs-counter-number); font-weight: 700; line-height: 63px; color: var(--color-text);
+  font-family: var(--font-headline); font-size-adjust: var(--headline-xratio);
+  font-size: var(--fs-counter-number); font-weight: var(--hw-bold); line-height: 63px; color: var(--color-text);
 }
-.title { font-size: var(--fs-counter-title); line-height: 24px; letter-spacing: -0.2px; }
+.title { font-size: var(--fs-counter-title); line-height: 24px; }
+@media (max-width: 1024px) { .title { font-size: 22px; line-height: 22px; } }
 @media (max-width: 640px) {
-  .title { font-size: 20px; line-height: 22px; }
   .item::before { width: 52px; padding-left: 8px; font-size: 36px; }
 }

@@ -30,20 +30,27 @@ test.describe('homepage', () => {
     expect(errors).toEqual([]);
   });
 
-  test('lead carousel paginates with dots and arrows', async ({ page }) => {
+  test('lead carousel steps one slide at a time and wraps (reference behaviour)', async ({ page }) => {
     await page.goto('/');
-    const carousel = page.getByRole('region', { name: 'More top stories' }).or(page.locator('[aria-label="More top stories"]'));
-    const dots = carousel.getByRole('tab');
+    const carousel = page.locator('[aria-label="More top stories"]');
+    const dots = carousel.getByRole('button', { name: /Go to news slide/ });
     await expect(dots).toHaveCount(5);
-    await expect(dots.nth(0)).toHaveAttribute('aria-selected', 'true');
-    await carousel.getByRole('button', { name: 'Next stories' }).click();
-    await expect(dots.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+    await carousel.getByRole('button', { name: 'Next news' }).click();
+    await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
     await dots.nth(4).click();
-    await expect(dots.nth(4)).toHaveAttribute('aria-selected', 'true');
-    await carousel.getByRole('button', { name: 'Next stories' }).click();
-    await expect(dots.nth(0)).toHaveAttribute('aria-selected', 'true');
-    await carousel.getByRole('button', { name: 'Previous stories' }).click();
-    await expect(dots.nth(4)).toHaveAttribute('aria-selected', 'true');
+    await expect(dots.nth(4)).toHaveAttribute('aria-current', 'true');
+    await carousel.getByRole('button', { name: 'Next news' }).click();
+    await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+    await carousel.getByRole('button', { name: 'Previous news' }).click();
+    await expect(dots.nth(4)).toHaveAttribute('aria-current', 'true');
+    // The track moves by exactly one slide (50% of the column) per click and does not autoplay.
+    const slideW = await carousel.locator('[aria-roledescription=slide]').first().evaluate((e) => e.getBoundingClientRect().width);
+    const before = await carousel.locator('[class*="__track"]').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
+    await carousel.getByRole('button', { name: 'Previous news' }).click();
+    await page.waitForTimeout(450);
+    const after = await carousel.locator('[class*="__track"]').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
+    expect(Math.abs(Math.abs(after - before) - slideW)).toBeLessThan(2);
   });
 
   test("Editor's Pick and Slow Reads tabs switch panels (mouse and keyboard)", async ({ page }) => {
@@ -146,7 +153,8 @@ test.describe('templates', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Exporters face a three-year test');
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/ds-multimedia/videos/news/inside-the-control-room-that-keeps-dhakas-metro-running-on-schedule');
+    await page.goto('/ds-multimedia');
+    await page.getByRole('link', { name: /Inside the control room/ }).first().click();
     await page.getByRole('button', { name: 'Play video preview' }).click();
     await expect(page.getByText('Demonstration playback')).toBeVisible();
     await page.getByRole('button', { name: 'Pause' }).click();
@@ -155,7 +163,7 @@ test.describe('templates', () => {
 
   test('gallery navigation with buttons and keyboard', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /Photo Diary \(2026\.12\.04\)/ }).click();
+    await page.getByRole('link', { name: /Today's Gallery \(2026\.12\.04\)/ }).click();
     await expect(page.getByText('1 / 6')).toBeVisible();
     await page.getByRole('button', { name: 'Next photo' }).click();
     await expect(page.getByText('2 / 6')).toBeVisible();

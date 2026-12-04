@@ -4,8 +4,8 @@
 .bar { background: var(--color-surface); margin-bottom: var(--section-spacing); }
 .form { width: calc(100% * 6 / 7); margin-inline: auto; padding: 16px; display: flex; align-items: center; gap: 16px; }
 .heading {
-  flex: 1; font-family: var(--font-headline); font-stretch: 80%;
-  font-size: 28px; font-weight: 500; line-height: 28px; letter-spacing: 0.84px; color: var(--color-district-heading);
+  flex: 1; font-family: var(--font-headline); font-size-adjust: var(--headline-xratio);
+  font-size: 28px; font-weight: var(--hw-medium); line-height: 28px; letter-spacing: calc(0.84px + var(--headline-track)); color: var(--color-district-heading);
 }
 .selects { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .select {
@@ -19,12 +19,20 @@
 .select:disabled { opacity: 0.7; cursor: not-allowed; }
 .button {
   flex: none; height: 56px; padding: 16px 24px; border: 0; background: var(--color-headline); color: #fff;
-  font-family: var(--font-ui); font-size: 16px; font-weight: 600; line-height: 24px; text-transform: uppercase;
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600; line-height: 16px; text-transform: uppercase;
 }
 .button:disabled { opacity: 0.5; cursor: not-allowed; }
 .button:not(:disabled):hover { background: var(--color-red); }
+/* Measured: heading drops to 22px/22 at 1024px and below. The row layout holds to 768px and stacks below it
+   (items centred, 282px wide at 390). The reference's tablet selects overlap each other; here they are narrowed to fit. */
 @media (max-width: 1024px) {
-  .form { width: 100%; flex-direction: column; align-items: stretch; }
-  .heading { text-align: center; }
-  .selects { grid-template-columns: 1fr; }
+  .heading { font-size: 22px; line-height: 22px; letter-spacing: calc(0.66px + var(--headline-track)); }
+  .select { font-size: 16px; padding-left: 12px; }
+}
+@media (max-width: 767px) {
+  .form { flex-direction: column; align-items: stretch; }
+  .heading { flex: none; text-align: center; }
+  .selects { flex: none; grid-template-columns: 1fr; }
+  .select { font-size: 20px; padding-left: 19px; }
+  .button { align-self: center; }
 }

@@ -3,22 +3,24 @@
 import { Menu, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CompactNewsCard } from '@/components/news/CompactNewsCard';
 import type { Article } from '@/types/article';
+import { HeaderSearch } from './HeaderSearch';
 import { HeaderUtilities } from './HeaderUtilities';
 import { Masthead } from './Masthead';
 import { MobileNavigation } from './MobileNavigation';
 import { Navigation } from './Navigation';
-import { SearchPanel } from './SearchPanel';
 import { Wordmark } from './Wordmark';
 import styles from './Header.module.css';
 
+/**
+ * Masthead + sticky navigation row. Structure follows the reference: the nav row is its own sticky bar
+ * (z-index 21) that becomes fixed while the menu is open; search replaces the row/bar in place.
+ */
 export function Header({ stories }: { stories: Article[] }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [stuck, setStuck] = useState(false);
-  const navRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
 
   // Close overlays on route change (state adjusted during render, per React docs).
@@ -29,18 +31,7 @@ export function Header({ stories }: { stories: Article[] }) {
     setSearchOpen(false);
   }
 
-  // Desktop: reveal the compact sticky bar once the main nav row scrolls away.
-  useEffect(() => {
-    const target = navRef.current;
-    if (!target) return;
-    const observer = new IntersectionObserver(([entry]) => setStuck(!entry!.isIntersecting && entry!.boundingClientRect.top < 0), {
-      threshold: 0,
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, []);
-
-  // Lock body scroll while the full-screen menu is open; Escape closes overlays.
+  // Lock body scroll while the menu is open; Escape closes overlays.
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +62,7 @@ export function Header({ stories }: { stories: Article[] }) {
         <div className="container">
           {/* Desktop masthead row */}
           <div className={`${styles.top} desktop-only`}>
-            <Masthead />
+            <div className={styles.logoBlock}><Masthead /></div>
             <div className={styles.stories}>
               {stories.map((story) => (
                 <div key={story.id} className={styles.story}>
@@ -81,40 +72,36 @@ export function Header({ stories }: { stories: Article[] }) {
             </div>
           </div>
 
-          {/* Mobile / tablet bar */}
+          {/* Mobile / tablet bar (73px, sticky) */}
           <div className={`${styles.mobileBar} mobile-only`}>
             <Wordmark size="mobile" />
             <div className={styles.mobileActions}>
               <Link href="/bangla" lang="bn" className={styles.utilityLink}>বাংলা</Link>
-              <button type="button" className={styles.iconButton} onClick={toggleSearch} aria-label={searchOpen ? 'Close search' : 'Open search'} aria-expanded={searchOpen} aria-controls="search-panel">
-                {searchOpen ? <X size={22} /> : <Search size={20} />}
+              <button type="button" className={styles.iconButton} onClick={toggleSearch} aria-label="Open search" aria-expanded={searchOpen} aria-controls="search-panel">
+                <Search size={20} />
               </button>
               <button type="button" className={styles.iconButton} onClick={toggleMenu} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="site-menu">
                 {menuOpen ? <X size={24} strokeWidth={1.6} /> : <Menu size={24} />}
               </button>
             </div>
-          </div>
-
-          {/* Desktop navigation row */}
-          <div ref={navRef} className={`${styles.navRow} desktop-only`}>
-            <Navigation />
-            <HeaderUtilities onSearch={toggleSearch} onMenu={toggleMenu} menuOpen={menuOpen} searchOpen={searchOpen} />
+            {searchOpen && <HeaderSearch variant="mobile" onClose={() => setSearchOpen(false)} />}
           </div>
         </div>
       </header>
 
-      {/* Compact sticky navigation (desktop, after scrolling) */}
-      <div className={`${styles.sticky} ${stuck && !menuOpen ? styles.stickyVisible : ''} desktop-only`} aria-hidden={!stuck}>
+      {/* Sticky navigation row (desktop); fixed with a spacer while the menu is open */}
+      {menuOpen && <div className={`${styles.navSpacer} desktop-only`} aria-hidden="true" />}
+      <div className={`${styles.navWrap} ${menuOpen ? styles.navFixed : ''} desktop-only`}>
         <div className="container">
-          <div className={styles.stickyRow}>
-            <Navigation compact />
+          <div className={styles.navRow}>
+            <Navigation />
             <HeaderUtilities onSearch={toggleSearch} onMenu={toggleMenu} menuOpen={menuOpen} searchOpen={searchOpen} />
+            {searchOpen && <HeaderSearch variant="desktop" onClose={() => setSearchOpen(false)} />}
           </div>
         </div>
       </div>
 
-      <SearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} stuck={stuck} />
-      <MobileNavigation open={menuOpen} onClose={() => setMenuOpen(false)} onSearch={toggleSearch} />
+      <MobileNavigation open={menuOpen} onClose={() => setMenuOpen(false)} />
     </>
   );
 }

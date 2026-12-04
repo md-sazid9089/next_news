@@ -1,63 +1,55 @@
 'use client';
 
-import { CircleChevronDown, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { mainNavCategories } from '@/data/categories';
 import { formatLongDate } from '@/lib/edition';
 import { footerLinks } from './footerLinks';
-import { HeaderUtilities } from './HeaderUtilities';
 import styles from './MobileNavigation.module.css';
 
+/** Navy filled circle with a white chevron (20x20); points up when the section is open. */
+function Toggle({ open }: { open: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className={styles.toggleIcon}>
+      <circle cx="10" cy="10" r="10" fill="var(--color-headline)" />
+      <path d={open ? 'M5.5 12l4.5-4.5 4.5 4.5' : 'M5.5 8l4.5 4.5L14.5 8'} fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /**
- * Full-screen site menu. Desktop shows every section in a six-column grid
- * (as on the reference); tablet/mobile uses an accordion.
+ * Full-screen site menu. Measured on the reference: a fixed white panel (top 51px desktop / 73px mobile, 40px top
+ * padding, no transition). Desktop shows all sections in a six-column grid; mobile shows an accordion.
  */
-export function MobileNavigation({ open, onClose, onSearch }: { open: boolean; onClose: () => void; onSearch: () => void }) {
+export function MobileNavigation({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   if (!open) return null;
 
   return (
     <div id="site-menu" className={styles.panel} role="dialog" aria-modal="true" aria-label="Site menu">
-      {/* Desktop top bar */}
-      <div className={`${styles.topBar} desktop-only`}>
-        <div className="container">
-          <div className={styles.topBarRow}>
-            <button type="button" className={styles.icon} onClick={() => { onClose(); onSearch(); }} aria-label="Open search">
-              <Search size={22} />
-            </button>
-            <HeaderUtilities onSearch={onSearch} onMenu={onClose} menuOpen searchOpen={false} linksOnly />
-            <button type="button" className={styles.icon} onClick={onClose} aria-label="Close menu">
-              <X size={26} strokeWidth={1.6} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className={`container ${styles.body}`}>
-        {/* Mobile intro */}
+      <div className="container">
+        {/* Mobile intro: date and quick links */}
         <div className={`${styles.mobileIntro} mobile-only`}>
           <p className={styles.date}>{formatLongDate()}</p>
-          <p className={styles.quick}>
-            <Link href="/e-paper">E-paper</Link>
-            <span aria-hidden="true" className={styles.sep} />
-            <Link href="/todays-news">Today&apos;s News</Link>
-          </p>
+          <ul className={styles.quick}>
+            <li><Link href="/e-paper" onClick={onClose}>E-paper</Link></li>
+            <li><Link href="/todays-news" onClick={onClose}>Today’s News</Link></li>
+          </ul>
         </div>
 
         {/* Desktop grid */}
-        <div className={`${styles.grid} desktop-only`}>
+        <ul className={`${styles.grid} desktop-only`}>
           {mainNavCategories.map((category) => (
-            <div key={category.slug} className={styles.column}>
-              <h2 className={styles.columnTitle}><Link href={`/${category.slug}`}>{category.name}</Link></h2>
+            <li key={category.slug} className={styles.column}>
+              <Link href={`/${category.slug}`} className={styles.columnTitle}>{category.name}</Link>
               <ul className={styles.subList}>
                 {category.subcategories.map((sub) => (
                   <li key={sub.slug}><Link href={`/${category.slug}/${sub.slug}`}>{sub.name}</Link></li>
                 ))}
               </ul>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
 
         {/* Mobile accordion */}
         <ul className={`${styles.accordion} mobile-only`}>
@@ -65,19 +57,17 @@ export function MobileNavigation({ open, onClose, onSearch }: { open: boolean; o
             const isOpen = expanded === category.slug;
             return (
               <li key={category.slug} className={styles.accItem}>
-                <div className={styles.accRow}>
-                  <Link href={`/${category.slug}`} className={styles.accTitle}>{category.name}</Link>
-                  <button
-                    type="button"
-                    className={`${styles.accToggle} ${isOpen ? styles.accToggleOpen : ''}`}
-                    aria-expanded={isOpen}
-                    aria-controls={`acc-${category.slug}`}
-                    aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${category.name}`}
-                    onClick={() => setExpanded(isOpen ? null : category.slug)}
-                  >
-                    <CircleChevronDown size={24} fill="var(--color-headline)" color="#fff" strokeWidth={1.8} />
-                  </button>
-                </div>
+                <Link href={`/${category.slug}`} className={styles.accTitle}>{category.name}</Link>
+                <button
+                  type="button"
+                  className={styles.accToggle}
+                  aria-expanded={isOpen}
+                  aria-controls={`acc-${category.slug}`}
+                  aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${category.name}`}
+                  onClick={() => setExpanded(isOpen ? null : category.slug)}
+                >
+                  <Toggle open={isOpen} />
+                </button>
                 <ul id={`acc-${category.slug}`} hidden={!isOpen} className={styles.accSub}>
                   {category.subcategories.map((sub) => (
                     <li key={sub.slug}><Link href={`/${category.slug}/${sub.slug}`}>{sub.name}</Link></li>

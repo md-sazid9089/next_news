@@ -1,4 +1,4 @@
-import { IBM_Plex_Serif, Inter, Noto_Sans_Bengali, Noto_Serif, UnifrakturMaguntia } from 'next/font/google';
+import { IBM_Plex_Serif, Inter, Libre_Caslon_Condensed, Noto_Sans_Bengali, UnifrakturMaguntia } from 'next/font/google';
 
 /** Body copy: IBM Plex Serif (same family as the reference). */
 export const ibmPlexSerif = IBM_Plex_Serif({
@@ -16,13 +16,12 @@ export const inter = Inter({
 });
 
 /**
- * Headlines: the reference uses the proprietary "Denton Condensed". Noto Serif
- * with its width axis condensed is the closest openly licensed match in weight,
- * contrast and set width.
+ * Headlines: the reference uses the proprietary "Denton Condensed". Libre Caslon Condensed (OFL) was
+ * selected from 34 candidates by a controlled metric comparison (glyph-shape IoU, width fit, vertical
+ * profile, ink density). See research/TYPOGRAPHY_COMPARISON.md for the method and fitted parameters.
  */
-export const notoSerif = Noto_Serif({
+export const libreCaslonCondensed = Libre_Caslon_Condensed({
   subsets: ['latin'],
-  axes: ['wdth'],
   variable: '--font-headline-serif',
   display: 'swap',
 });

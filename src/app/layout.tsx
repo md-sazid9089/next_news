@@ -4,7 +4,7 @@ import { Header } from '@/components/layout/Header';
 import { TopAdvertisement } from '@/components/homepage/TopAdvertisement';
 import { homepage } from '@/data/homepage';
 import { getArticles } from '@/lib/articles';
-import { ibmPlexSerif, inter, notoSansBengali, notoSerif, unifraktur } from './fonts';
+import { ibmPlexSerif, inter, libreCaslonCondensed, notoSansBengali, unifraktur } from './fonts';
 import '@/styles/tokens.css';
 import '@/styles/globals.css';
 import '@/styles/typography.css';
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${ibmPlexSerif.variable} ${inter.variable} ${notoSerif.variable} ${notoSansBengali.variable} ${unifraktur.variable}`}
+      className={`${ibmPlexSerif.variable} ${inter.variable} ${libreCaslonCondensed.variable} ${notoSansBengali.variable} ${unifraktur.variable}`}
     >
       <body>
         <a href="#main" className="skip-link">Skip to content</a>

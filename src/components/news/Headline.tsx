@@ -19,8 +19,8 @@ interface Props {
 export function Headline({ article, as: Tag = 'h3', size, tracking, color, className, showPrefix = true }: Props) {
   return (
     <Tag
-      className={`headline ${className ?? ''}`}
-      style={{ fontSize: size, lineHeight: `${size}px`, letterSpacing: tracking ? `${tracking}px` : undefined, color }}
+      className={`headline ${size === 28 ? 'headline-28' : ''} ${className ?? ''}`}
+      style={{ fontSize: size, lineHeight: `${size}px`, letterSpacing: `calc(${tracking ?? 0}px + var(--headline-track))`, color }}
     >
       <Link href={articleHref(article)}>
         {showPrefix && article.prefix && (

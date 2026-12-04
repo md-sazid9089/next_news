@@ -26,9 +26,10 @@
   border: 0;
   background: transparent;
   font-family: var(--font-headline);
-  font-stretch: var(--headline-stretch);
+  font-size-adjust: var(--headline-xratio);
+  letter-spacing: var(--headline-track);
   font-size: var(--fs-tab);
-  font-weight: 700;
+  font-weight: var(--hw-bold);
   line-height: 27px;
   color: var(--color-text);
 }

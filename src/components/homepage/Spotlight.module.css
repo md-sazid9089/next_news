@@ -5,8 +5,11 @@
 .large { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
 .small { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .side { flex: none; width: var(--rail-width); display: flex; flex-direction: column; gap: 32px; }
+/* Measured: the reference keeps the 300px ad rail beside a single 1-up column (386px @768) down to 641px. */
 @media (max-width: 1024px) {
-  .layout { flex-direction: column; }
   .large, .small { grid-template-columns: 1fr; gap: 24px; }
+}
+@media (max-width: 640px) {
+  .layout { flex-direction: column; }
   .side { width: 100%; align-items: center; }
 }

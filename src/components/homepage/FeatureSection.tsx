@@ -34,7 +34,7 @@ export function FeatureSection({ columns }: { columns: Article[][] }) {
             )}
             {rest.map((a) => (
               <div key={a.id} className={styles.item}>
-                <TextNewsCard article={a} titleSize={20} time="date" as="h4" />
+                <TextNewsCard article={a} titleSize={20} time="date" as="h4" contentGap={20} />
               </div>
             ))}
           </div>

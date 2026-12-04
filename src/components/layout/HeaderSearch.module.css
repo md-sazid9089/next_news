@@ -1,0 +1,23 @@
+/* Measured: form 52px tall, absolutely positioned over the nav row (4px from its top) or the mobile bar (10px),
+   white background, z-index 1; input 1px #040d33 border, padding 12px 19px, IBM Plex Serif 15px/24px;
+   submit button 52x52 navy with an 18px icon. */
+.form { position: absolute; left: 0; right: 0; height: 52px; display: flex; background: var(--color-white); z-index: 1; }
+.desktop { top: 4px; }
+.mobile { top: 10px; }
+.input {
+  flex: 1; min-width: 0; height: 52px; padding: 12px 19px; border: 1px solid var(--color-headline); border-radius: 0;
+  background: transparent; color: var(--color-headline);
+  font-family: var(--font-body); font-size: 15px; line-height: 24px;
+}
+.input::placeholder { color: #8b8f99; opacity: 1; }
+.input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--color-headline); }
+.close {
+  position: absolute; top: 10px; right: 64px; width: 32px; height: 32px; padding: 0;
+  display: grid; place-items: center; border: 0; background: none; color: var(--color-headline);
+}
+.close:hover { color: var(--color-red); }
+.submit {
+  flex: none; width: 52px; height: 52px; padding: 0; display: grid; place-items: center;
+  border: 0; background: var(--color-headline); color: #fff;
+}
+.submit:hover { background: var(--color-red); }

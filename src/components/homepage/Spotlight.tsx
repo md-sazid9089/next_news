@@ -19,7 +19,7 @@ export function Spotlight({ large, small }: { large: Article[]; small: Article[]
           </div>
           <div className={styles.small}>
             {small.map((a) => (
-              <StandardNewsCard key={a.id} article={a} aspect="3 / 2" titleSize={20} time="date" sizes="(max-width: 1024px) 100vw, 18vw" />
+              <StandardNewsCard key={a.id} article={a} aspect="16 / 9" titleSize={20} time="date" contentGap={24} sizes="(max-width: 1024px) 100vw, 18vw" />
             ))}
           </div>
         </div>

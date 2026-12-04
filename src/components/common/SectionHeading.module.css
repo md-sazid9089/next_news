@@ -20,12 +20,12 @@
 
 .title {
   font-family: var(--font-headline);
-  font-stretch: var(--headline-stretch);
+  font-size-adjust: var(--headline-xratio);
   font-size: var(--fs-section);
-  font-weight: 700;
+  font-weight: var(--hw-bold);
   line-height: 30px;
   color: var(--color-title);
-  letter-spacing: -0.2px;
+  letter-spacing: var(--headline-track);
 }
 .title a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
