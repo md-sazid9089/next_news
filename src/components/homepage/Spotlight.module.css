@@ -1,0 +1,12 @@
+/* Measured: flex gap 32px; main 1068px (2 cols x 518, gap 32; then 4 cols x 252, gap 20); side 300px, ads gap 32px. */
+.section { margin-bottom: var(--section-spacing); }
+.layout { display: flex; gap: var(--section-gap); }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 32px; }
+.large { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.small { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.side { flex: none; width: var(--rail-width); display: flex; flex-direction: column; gap: 32px; }
+@media (max-width: 1024px) {
+  .layout { flex-direction: column; }
+  .large, .small { grid-template-columns: 1fr; gap: 24px; }
+  .side { width: 100%; align-items: center; }
+}

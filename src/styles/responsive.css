@@ -1,0 +1,17 @@
+/*
+ * Breakpoints measured on the reference site:
+ *  - Desktop  >= 1025px : multi-column editorial grids, full header + nav
+ *  - Tablet   641–1024px: stacked single column, max-width 718px, 73px sticky header
+ *  - Mobile   <= 640px  : stacked single column, 12px gutters
+ */
+@media (max-width: 1024px) {
+  :root { --gutter: 12px; --section-spacing: 48px; --section-title-gap: 24px; }
+  .container { max-width: calc(var(--tablet-max) + 2 * var(--gutter)); margin-inline: auto; }
+  .desktop-only { display: none !important; }
+}
+@media (min-width: 1025px) {
+  .mobile-only { display: none !important; }
+}
+@media (max-width: 640px) {
+  .container { max-width: none; }
+}

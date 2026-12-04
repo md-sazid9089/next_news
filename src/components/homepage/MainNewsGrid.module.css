@@ -1,0 +1,57 @@
+/* Measured (1440): section margin 20px 0 80px, border-bottom 1px #d3d6db,
+   12-col grid gap 10px; columns 343 / 460 / 225 / 343. Columns 2-4 have a
+   1px left border and 10px left padding. */
+.section { margin: 20px 0 var(--section-spacing); border-bottom: 1px solid var(--color-border); padding-bottom: 2px; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+
+.topNews { grid-column: span 3; display: flex; flex-direction: column; min-width: 0; }
+.leadCol, .supportCol, .railCol { border-left: 1px solid var(--color-border); padding-left: 10px; min-width: 0; }
+.leadCol { grid-column: span 4; }
+.supportCol { grid-column: span 2; }
+.railCol { grid-column: span 3; }
+
+/* Top News */
+.topNewsLabel {
+  font-family: var(--font-headline); font-stretch: var(--headline-stretch);
+  font-size: var(--fs-top-news-label); font-weight: 500; line-height: 24px;
+  text-transform: uppercase; color: var(--color-red); margin-bottom: 20px;
+}
+.topNewsLabel a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+.topNewsItem { border-bottom: 1px solid var(--color-border); margin-bottom: 16px; padding-bottom: 16px; }
+.topNewsItem:last-child { border-bottom: 0; }
+.moreNews {
+  margin-top: auto; display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 0; border-top: 1px solid var(--color-border);
+  font-family: var(--font-ui); font-size: 16px; line-height: 24px; text-transform: uppercase; color: var(--color-muted);
+}
+.moreNews:hover { color: var(--color-headline); }
+
+/* Supporting */
+.supportItem { border-bottom: 1px solid var(--color-border); margin-bottom: 8px; padding-bottom: 28px; }
+.supportItem:last-child { border-bottom: 0; }
+.supportText { padding-bottom: 24px; padding-top: 8px; }
+
+/* Rail */
+.rail { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+@media (max-width: 1279px) {
+  .topNews :global(article) { gap: 14px; }
+}
+
+@media (max-width: 1024px) {
+  .section { margin-top: 12px; border-bottom: 0; }
+  .grid { display: flex; flex-direction: column; gap: 32px; }
+  .leadCol, .supportCol, .railCol { border-left: 0; padding-left: 0; }
+  .leadCol { order: 1; }
+  .topNews { order: 2; }
+  .supportCol { order: 3; }
+  .railCol { order: 4; }
+  .supportList { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .supportItem { margin-bottom: 16px; padding-bottom: 16px; }
+  .supportItem:nth-last-child(2) { border-bottom: 0; }
+}
+
+/* Measured: Top News thumbnails scale with the column (129px @1920, 117px @1440, 97px @1280 ≈ 34.4%). */
+@media (min-width: 1025px) {
+  .topNewsItem :global(article) { --thumb: 34.4% !important; }
+}

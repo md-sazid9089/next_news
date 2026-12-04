@@ -1,0 +1,4 @@
+.band { background: var(--color-surface); padding: 15px 12px 23px; min-height: 128px; display: flex; justify-content: center; }
+@media (max-width: 1024px) {
+  .band { padding: 0; min-height: 0; }
+}

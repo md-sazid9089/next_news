@@ -1,0 +1,10 @@
+{
+  "description": "Explore a responsive educational replica of The Daily Star, with newspaper sections, article search, regional news, multimedia, and interactive editorial features.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

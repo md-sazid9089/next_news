@@ -1,0 +1,15 @@
+/* Measured: grid gap 32px; sides 326px with 3 tiles (326x245) gap 30px; centre
+   684px: 684x513 tile, gap 36px, then 2 x 326x245 tiles gap 32px. */
+.section { margin-bottom: var(--section-spacing); }
+.mosaic { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px; }
+.left, .right { grid-column: span 3; }
+.center { grid-column: span 6; }
+.side { display: flex; flex-direction: column; justify-content: space-between; gap: 30px; min-width: 0; }
+.center { display: flex; flex-direction: column; justify-content: space-between; gap: 36px; min-width: 0; }
+.below { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+@media (max-width: 1024px) {
+  .mosaic { display: flex; flex-direction: column; gap: 16px; }
+  .center { order: -1; gap: 16px; }
+  .side, .below { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .side :global(h3) { font-size: 14px !important; line-height: 16px !important; }
+}

@@ -1,0 +1,13 @@
+.wordmark { display: inline-flex; flex-direction: column; color: var(--color-headline); line-height: 1; }
+.name { font-family: var(--font-wordmark); font-weight: 400; white-space: nowrap; letter-spacing: -0.5px; }
+.tag {
+  font-family: var(--font-ui); font-size: 8px; font-weight: 600; letter-spacing: 0.6px;
+  text-transform: uppercase; color: var(--color-red); margin-top: 4px; padding-left: 2px;
+}
+/* Measured logo box: 220x64 at desktop header, 173x64 in footer. */
+.header .name { font-size: 35px; }
+.footer .name { font-size: 31px; }
+.mobile .name { font-size: 30px; }
+.mobile .tag { font-size: 7px; margin-top: 2px; }
+@media (max-width: 1279px) { .header .name { font-size: 36px; } }
+@media (max-width: 360px) { .mobile .name { font-size: 26px; } }

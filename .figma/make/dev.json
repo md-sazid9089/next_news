@@ -1,0 +1,6 @@
+{
+  // Reinstall when dependency metadata changes.
+  "installOn": ["package.json", "pnpm-lock.yaml"],
+  // Next.js reads its config only at startup.
+  "restartOn": ["next.config.ts"]
+}

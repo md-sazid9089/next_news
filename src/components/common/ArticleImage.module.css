@@ -1,0 +1,9 @@
+.frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--color-border-light);
+}
+.link { position: absolute; inset: 0; display: block; }
+.img { object-fit: cover; transition: transform 0.3s ease; }
+.link:hover .img { transform: scale(1.03); }

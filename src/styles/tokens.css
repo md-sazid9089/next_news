@@ -1,0 +1,95 @@
+/*
+ * Design tokens measured from the reference homepage with Playwright
+ * computed-style extraction (1440x900 unless noted). Values marked
+ * "inferred" could not be measured directly. See research/DESIGN_SYSTEM.md.
+ */
+:root {
+  /* Typography families (substitutes documented in DESIGN_SYSTEM.md) */
+  --font-headline: var(--font-headline-serif), 'Times New Roman', serif; /* ref: Denton Condensed (proprietary) */
+  --font-body: var(--font-ibm-plex-serif), Georgia, serif;                   /* ref: IBM Plex Serif (measured) */
+  --font-ui: var(--font-inter), system-ui, sans-serif;                       /* ref: Inter (measured) */
+  --font-wordmark: var(--font-unifraktur), 'Old English Text MT', serif;      /* educational wordmark recreation */
+  --headline-stretch: 66%;  /* condensed width axis to approximate Denton Condensed */
+
+  /* Colours (measured) */
+  --color-text: #28303b;          /* rgb(40,48,59) body text */
+  --color-headline: #040d33;      /* rgb(4,13,51) card titles, nav rule, buttons */
+  --color-title: #131313;         /* rgb(19,19,19) section titles + lead headline */
+  --color-red: #c20015;           /* rgb(194,0,21) editorial prefixes, TOP NEWS */
+  --color-meta: #3c4758;          /* rgb(60,71,88) metadata rows */
+  --color-muted: #475467;         /* rgb(71,84,103) nav links, intros, footer */
+  --color-district-heading: #374151; /* rgb(55,65,81) */
+  --color-border: #d3d6db;        /* rgb(211,214,219) gray_2 separators */
+  --color-border-light: #edeef0;  /* rgb(237,238,240) gray_1 section rules */
+  --color-surface: #edeef0;       /* gray_1 ad band, district bar, tabs */
+  --color-button: #0b0b60;        /* sampled: "More Opinion" buttons */
+  --color-button-hover: #040d33;
+  --color-copyright: #828388;     /* rgb(130,131,136) */
+  --color-white: #fff;
+
+  /* Type scale (font-size / line-height = 1 unless noted; measured) */
+  --fs-lead: 44px;            /* lead story h1 */
+  --fs-lead-mobile: 30px;
+  --fs-section: 30px;         /* .section-title */
+  --fs-section-mobile: 28px;
+  --fs-overlay-lead: 28px;    /* feature overlay + ICYMI lead */
+  --fs-spot-large: 28px;
+  --fs-counter-title: 24px;   /* Editor's Pick list */
+  --fs-top-news-label: 24px;
+  --fs-card: 20px;            /* standard cards (letter-spacing .6px) */
+  --fs-card-list: 19px;       /* aside cards */
+  --fs-header-story: 16px;    /* masthead stories (letter-spacing .48px) */
+  --fs-gallery: 16px;
+  --fs-gallery-lead: 20px;
+  --fs-intro: 15px;           /* line-height 16.5px */
+  --fs-meta: 10px;            /* Inter 500, line-height 12px, uppercase */
+  --fs-nav: 12px;             /* Inter 600 uppercase */
+  --fs-date: 12px;
+  --fs-body: 17px;            /* line-height 25.5px */
+  --fs-tab: 18px;
+  --fs-counter-number: 42px;
+  --fs-footer: 16px;
+
+  /* Layout (measured) */
+  --container-max: 1400px;     /* at 1440 */
+  --gutter: 20px;              /* desktop page margin at 1440 */
+  --main-grid-gap: 10px;       /* opening 12-col grid */
+  --section-gap: 32px;         /* Spotlight / category / feature grids */
+  --section-spacing: 80px;     /* .section-spacer margin-bottom */
+  --section-title-gap: 40px;   /* gap below section title wrapper */
+  --header-height: 110px;
+  --header-height-mobile: 73px;
+  --nav-height: 51px;
+  --sticky-nav-height: 56px;
+  --ad-band-padding: 15px;
+  --rail-width: 300px;
+  --tablet-max: 718px;          /* stacked layout width at 641–1024 */
+
+  /* Thumbnails (measured) */
+  --thumb-top-news: 117px;     /* 117x78 */
+  --thumb-category: 110px;     /* 110x62 */
+  --thumb-header: 64px;        /* 64x64 */
+
+  /* Effects */
+  --dropdown-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+  --tab-shadow: 0 1px 3px 0 rgb(16 24 40 / 0.1), 0 1px 2px 0 rgb(16 24 40 / 0.06);
+  --overlay-feature: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0));
+  --overlay-gallery: linear-gradient(rgb(0 0 0 / 0) 15.2%, rgb(0 0 0 / 0.7) 102%);
+
+  /* Z-index hierarchy */
+  --z-dropdown: 30;
+  --z-sticky: 21;
+  --z-menu: 35;
+  --z-search: 40;
+}
+
+@media (max-width: 1439px) {
+  :root { --container-max: 1200px; --gutter: 40px; }
+}
+@media (max-width: 1279px) {
+  :root { --container-max: 100%; --gutter: 16px; }
+}
+@media (min-width: 1600px) {
+  /* measured 1520px at 1920 viewport; switch point inferred */
+  :root { --container-max: 1520px; }
+}

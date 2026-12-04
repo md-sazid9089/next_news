@@ -19,3 +19,13 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Next.js / testing
+.next/
+out/
+next-env.d.ts
+test-results/
+playwright-report/
+
+# Third-party reference captures (copyrighted; kept local only)
+references/screenshots/original/

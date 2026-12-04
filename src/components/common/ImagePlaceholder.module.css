@@ -1,0 +1,4 @@
+.placeholder {
+  display: grid; place-items: center; width: 100%;
+  background: var(--color-border-light); color: var(--color-muted);
+}

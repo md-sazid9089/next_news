@@ -1,0 +1,30 @@
+/* Measured: bg #edeef0, 88px tall, form 6/7 width centred, padding 16px, gap 16px;
+   heading Denton 28px #374151; selects 250x50, border 1px #475467, IBM Plex Serif 20px;
+   button 114x56 #040d33, Inter 12px 600 uppercase (rendered at 50% opacity until a division is chosen). */
+.bar { background: var(--color-surface); margin-bottom: var(--section-spacing); }
+.form { width: calc(100% * 6 / 7); margin-inline: auto; padding: 16px; display: flex; align-items: center; gap: 16px; }
+.heading {
+  flex: 1; font-family: var(--font-headline); font-stretch: 80%;
+  font-size: 28px; font-weight: 500; line-height: 28px; letter-spacing: 0.84px; color: var(--color-district-heading);
+}
+.selects { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.select {
+  width: 100%; height: 50px; padding: 12px 32px 12px 19px;
+  border: 1px solid var(--color-muted); border-radius: 0; background-color: transparent;
+  font-family: var(--font-body); font-size: 20px; line-height: 24px; color: var(--color-district-heading);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='14' height='6' viewBox='0 0 14 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l6 4 6-4' stroke='%23374151' stroke-width='1.4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.select:disabled { opacity: 0.7; cursor: not-allowed; }
+.button {
+  flex: none; height: 56px; padding: 16px 24px; border: 0; background: var(--color-headline); color: #fff;
+  font-family: var(--font-ui); font-size: 16px; font-weight: 600; line-height: 24px; text-transform: uppercase;
+}
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+.button:not(:disabled):hover { background: var(--color-red); }
+@media (max-width: 1024px) {
+  .form { width: 100%; flex-direction: column; align-items: stretch; }
+  .heading { text-align: center; }
+  .selects { grid-template-columns: 1fr; }
+}

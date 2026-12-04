@@ -1,0 +1,22 @@
+/* Measured: border-top 1px #d3d6db, margin/padding-top 16px; slides 50% with
+   16px gutters and a vertical divider; image 4:3; dots 10px, gap 6px;
+   arrows 24px navy circles, gap 10px. */
+.carousel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.viewport { overflow: hidden; }
+.track { display: flex; transform: translateX(calc(var(--page) * -100%)); transition: transform 0.3s ease; }
+.slide { flex: 0 0 50%; min-width: 0; padding-right: 16px; }
+.slide + .slide { border-left: 1px solid var(--color-border); padding-left: 16px; }
+.controls { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+.dots { display: flex; gap: 6px; }
+.dot { width: 10px; height: 10px; padding: 0; border: 1px solid #000; border-radius: 14px; background: #fff; }
+.dotActive { background: #000; }
+.arrows { display: flex; gap: 10px; }
+.arrow {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 1px solid #20262e; border-radius: 14px; background: var(--color-headline); color: #fff;
+}
+.arrow:hover { background: var(--color-red); border-color: var(--color-red); }
+@media (max-width: 640px) {
+  .track { transform: translateX(calc(var(--page) * -133.33%)); }
+  .slide { flex-basis: 66.666%; }
+}

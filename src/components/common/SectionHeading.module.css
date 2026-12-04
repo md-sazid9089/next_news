@@ -1,0 +1,36 @@
+/* Measured: wrapper 52px tall, padding-bottom 21px, border-bottom 1px #edeef0,
+   ::after rule at 41px, ::before rule at 46px, margin-bottom 40px. */
+.wrapper {
+  position: relative;
+  padding-bottom: 21px;
+  margin-bottom: var(--section-title-gap);
+  border-bottom: 1px solid var(--color-border-light);
+}
+.wrapper::before,
+.wrapper::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--color-border-light);
+}
+.wrapper::after { top: 41px; }
+.wrapper::before { top: 46px; }
+
+.title {
+  font-family: var(--font-headline);
+  font-stretch: var(--headline-stretch);
+  font-size: var(--fs-section);
+  font-weight: 700;
+  line-height: 30px;
+  color: var(--color-title);
+  letter-spacing: -0.2px;
+}
+.title a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+@media (max-width: 1024px) {
+  .title { font-size: var(--fs-section-mobile); line-height: 28px; }
+  .wrapper::after { top: 39px; }
+  .wrapper::before { top: 44px; }
+}

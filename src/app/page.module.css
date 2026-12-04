@@ -1,0 +1,12 @@
+/* Measured: row split large-5 / large-7 (565px + 803px at 1440, 32px gap). */
+.pickRow {
+  display: grid;
+  /* Foundation large-5 / large-7 columns with 16px gutters */
+  grid-template-columns: calc((100% + 32px) * 5 / 12 - 32px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  margin-bottom: var(--section-spacing);
+}
+@media (max-width: 1024px) {
+  .pickRow { grid-template-columns: 1fr; gap: 40px; }
+}

@@ -1,0 +1,3 @@
+/* Measured: row margin 24px; image 1400x92 at 1440. */
+.banner { margin: 24px 0 49px; }
+@media (max-width: 1024px) { .banner { margin-bottom: 32px; } }
