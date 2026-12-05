@@ -61,6 +61,7 @@ export function NewsCarousel({ articles }: { articles: Article[] }) {
       >
         <div
           className={`${styles.track} ${animate ? styles.animate : ''}`}
+          data-track
           style={{ ['--pos' as string]: pos, ['--count' as string]: n * copies }}
           onTransitionEnd={onTransitionEnd}
         >

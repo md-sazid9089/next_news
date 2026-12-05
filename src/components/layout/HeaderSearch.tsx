@@ -22,11 +22,11 @@ export function HeaderSearch({ onClose, variant }: { onClose: () => void; varian
   };
 
   return (
-    <form role="search" id="search-panel" aria-label="Site search" className={`${styles.form} ${styles[variant]}`} onSubmit={onSubmit}>
+    <form role="search" id={`search-panel-${variant}`} aria-label="Search" className={`${styles.form} ${styles[variant]}`} onSubmit={onSubmit}>
       <label htmlFor={`header-search-${variant}`} className="visually-hidden">Search stories</label>
       <input
         id={`header-search-${variant}`}
-        type="text"
+        type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search the demo archive"

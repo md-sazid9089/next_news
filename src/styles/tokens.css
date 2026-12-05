@@ -20,6 +20,7 @@
   --hw-bold: 700;
 
   /* Colours (measured) */
+  --color-brand: #172f4e;        /* The Next News primary navy */
   --color-text: #28303b;          /* rgb(40,48,59) body text */
   --color-headline: #040d33;      /* rgb(4,13,51) card titles, nav rule, buttons */
   --color-title: #131313;         /* rgb(19,19,19) section titles + lead headline */

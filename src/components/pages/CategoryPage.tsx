@@ -50,7 +50,7 @@ function CardRow({ articles }: { articles: Article[] }) {
 export function CategoryPage({ category, subcategory }: { category: Category; subcategory?: string }) {
   const sub = category.subcategories.find((s) => s.slug === subcategory);
   const list = getByCategory(category.slug, subcategory);
-  const isMultimedia = category.slug === 'ds-multimedia';
+  const isMultimedia = category.slug === 'next-multimedia';
 
   return (
     <>

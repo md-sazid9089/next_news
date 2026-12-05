@@ -20,7 +20,7 @@ test.describe('homepage', () => {
       last = { x: box.x, y: box.y };
     }
     await expect(page.getByRole('tab', { name: "Editor's Pick" })).toBeVisible();
-    await expect(page.getByRole('contentinfo')).toContainText('Unofficial educational project');
+    await expect(page.getByRole('contentinfo')).toContainText('Educational demonstration platform');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     // Every image on the page decodes.
@@ -36,21 +36,25 @@ test.describe('homepage', () => {
     const dots = carousel.getByRole('button', { name: /Go to news slide/ });
     await expect(dots).toHaveCount(5);
     await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+
+    const track = carousel.locator('[data-track]');
+    const measure = () => track.evaluate((e) => ({
+      x: new DOMMatrix(getComputedStyle(e).transform).m41,
+      step: e.getBoundingClientRect().width / Number(getComputedStyle(e).getPropertyValue('--count')),
+    }));
+    const before = await measure();
     await carousel.getByRole('button', { name: 'Next news' }).click();
+    await page.waitForTimeout(450);
+    const after = await measure();
+    expect(Math.abs(Math.abs(after.x - before.x) - after.step)).toBeLessThan(2);
     await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+
     await dots.nth(4).click();
     await expect(dots.nth(4)).toHaveAttribute('aria-current', 'true');
     await carousel.getByRole('button', { name: 'Next news' }).click();
     await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
     await carousel.getByRole('button', { name: 'Previous news' }).click();
     await expect(dots.nth(4)).toHaveAttribute('aria-current', 'true');
-    // The track moves by exactly one slide (50% of the column) per click and does not autoplay.
-    const slideW = await carousel.locator('[aria-roledescription=slide]').first().evaluate((e) => e.getBoundingClientRect().width);
-    const before = await carousel.locator('[class*="__track"]').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
-    await carousel.getByRole('button', { name: 'Previous news' }).click();
-    await page.waitForTimeout(450);
-    const after = await carousel.locator('[class*="__track"]').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
-    expect(Math.abs(Math.abs(after - before) - slideW)).toBeLessThan(2);
   });
 
   test("Editor's Pick and Slow Reads tabs switch panels (mouse and keyboard)", async ({ page }) => {
@@ -119,7 +123,7 @@ test.describe('header', () => {
   test('search panel opens, closes and returns local results', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Open search' }).first().click();
-    const panel = page.getByRole('dialog', { name: 'Search' });
+    const panel = page.getByRole('search', { name: 'Search' });
     await expect(panel).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -133,7 +137,7 @@ test.describe('header', () => {
 });
 
 test.describe('templates', () => {
-  const routes = ['/news', '/opinion', '/business', '/sports', '/lifestyle', '/culture', '/slow-reads', '/youth', '/ds-plus', '/ds-multimedia', '/todays-news', '/top-news-center', '/about-us', '/photo', '/author/rafiq-uddin', '/e-paper', '/bangla'];
+  const routes = ['/news', '/opinion', '/business', '/sports', '/lifestyle', '/culture', '/slow-reads', '/youth', '/tnn-plus', '/next-multimedia', '/todays-news', '/top-news-center', '/about-us', '/photo', '/author/rafiq-uddin', '/e-paper', '/bangla'];
   for (const route of routes) {
     test(`route ${route} renders`, async ({ page }) => {
       const res = await page.goto(route);
@@ -153,7 +157,7 @@ test.describe('templates', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Exporters face a three-year test');
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/ds-multimedia');
+    await page.goto('/next-multimedia');
     await page.getByRole('link', { name: /Inside the control room/ }).first().click();
     await page.getByRole('button', { name: 'Play video preview' }).click();
     await expect(page.getByText('Demonstration playback')).toBeVisible();
@@ -171,5 +175,48 @@ test.describe('templates', () => {
     await expect(page.getByText('1 / 6')).toBeVisible();
     await page.getByRole('button', { name: 'Show photo 4' }).click();
     await expect(page.getByText('4 / 6')).toBeVisible();
+  });
+
+  test('legacy brand routes redirect to the renamed sections', async ({ page }) => {
+    await page.goto('/ds-plus');
+    await expect(page).toHaveURL(/\/tnn-plus/);
+    await page.goto('/ds-multimedia');
+    await expect(page).toHaveURL(/\/next-multimedia/);
+  });
+});
+
+test.describe('branding', () => {
+  test('uses The Next News in title, masthead, metadata and footer', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle(/The Next News/);
+    await expect(page.locator('a[aria-label="Home — The Next News"]:visible').first()).toBeVisible();
+    await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute('href', /\/branding\/favicon\.ico/);
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'The Next News');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#172F4E');
+    await expect(page.getByRole('contentinfo')).toContainText('© 2026 The Next News');
+    await expect(page.getByRole('contentinfo')).toContainText('educational news platform');
+  });
+
+  test('exposes TNN+ and Next Multimedia navigation and section branding', async ({ page }) => {
+    await page.goto('/');
+    if (isDesktop(page)) {
+      await expect(page.locator('a[href="/tnn-plus"]:visible').first()).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: 'Open menu' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'Site menu' }).getByRole('link', { name: 'TNN+' })).toBeVisible();
+    }
+    await expect(page.locator('section[aria-label="Next Multimedia"]')).toBeVisible();
+    await page.goto('/tnn-plus');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('TNN+');
+    await page.goto('/next-multimedia');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Next Multimedia');
+  });
+
+  test('public pages do not show unintended previous-brand labels', async ({ page }) => {
+    for (const route of ['/', '/tnn-plus', '/next-multimedia', '/todays-news', '/top-news-center', '/photo', '/search?q=news']) {
+      await page.goto(route);
+      const text = await page.locator('body').innerText();
+      expect(text, route).not.toMatch(/Daily Star|DailyStar|daily-star|thedailystar|DS\+|Star Multimedia/);
+    }
   });
 });

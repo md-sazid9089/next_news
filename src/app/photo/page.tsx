@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { OverlayNewsCard } from '@/components/news/OverlayNewsCard';
 import { galleries } from '@/data/galleries';
 import { formatDate } from '@/lib/edition';
 import styles from '@/components/pages/pages.module.css';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'In Pictures' };
+export const metadata = pageMetadata({ title: 'In Pictures', path: '/photo' });
 
 export default function PhotoIndexPage() {
   return (

@@ -4,6 +4,7 @@ import { ArticlePage } from '@/components/pages/ArticlePage';
 import { CategoryPage } from '@/components/pages/CategoryPage';
 import { StaticPageView } from '@/components/pages/StaticPageView';
 import { allRouteSegments, resolveRoute } from '@/lib/routing';
+import { pageMetadata } from '@/lib/seo';
 
 export const dynamicParams = false;
 
@@ -14,15 +15,16 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<'/[...slug]'>): Promise<Metadata> {
   const { slug } = await params;
   const route = resolveRoute(slug);
+  const path = `/${slug.join('/')}`;
   switch (route.kind) {
     case 'article':
-      return { title: route.article.headline, description: route.article.summary };
+      return pageMetadata({ title: route.article.headline, description: route.article.summary, path });
     case 'category': {
       const sub = route.category.subcategories.find((s) => s.slug === route.subcategory);
-      return { title: sub ? `${sub.name} — ${route.category.name}` : route.category.name, description: route.category.description };
+      return pageMetadata({ title: sub ? `${sub.name} — ${route.category.name}` : route.category.name, description: route.category.description, path });
     }
     case 'static':
-      return { title: route.page.title };
+      return pageMetadata({ title: route.page.title, path });
     default:
       return {};
   }

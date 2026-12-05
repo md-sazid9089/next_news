@@ -1,3 +1,4 @@
+import { brand } from '@/config/brand';
 import { Facebook, Instagram, Linkedin, Twitter, Youtube } from 'lucide-react';
 import Link from 'next/link';
 import { footerLinks } from './footerLinks';
@@ -14,12 +15,12 @@ function PinterestGlyph() {
 }
 
 const social = [
-  { label: 'Facebook', href: 'https://www.facebook.com/', icon: <Facebook size={18} /> },
-  { label: 'YouTube', href: 'https://www.youtube.com/', icon: <Youtube size={18} /> },
-  { label: 'X (Twitter)', href: 'https://x.com/', icon: <Twitter size={18} /> },
-  { label: 'Pinterest', href: 'https://www.pinterest.com/', icon: <PinterestGlyph /> },
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/', icon: <Linkedin size={18} /> },
-  { label: 'Instagram', href: 'https://www.instagram.com/', icon: <Instagram size={18} /> },
+  { label: 'Facebook', href: brand.social.facebook, icon: <Facebook size={18} /> },
+  { label: 'YouTube', href: brand.social.youtube, icon: <Youtube size={18} /> },
+  { label: 'X (Twitter)', href: brand.social.x, icon: <Twitter size={18} /> },
+  { label: 'Pinterest', href: brand.social.pinterest, icon: <PinterestGlyph /> },
+  { label: 'LinkedIn', href: brand.social.linkedin, icon: <Linkedin size={18} /> },
+  { label: 'Instagram', href: brand.social.instagram, icon: <Instagram size={18} /> },
 ];
 
 export function Footer() {
@@ -50,12 +51,11 @@ export function Footer() {
         </nav>
         <div className={styles.copyright}>
           <p className={styles.credit}>
-            © 2026 Educational clone <span aria-hidden="true">|</span> Built for teaching frontend layout
+            © 2026 {brand.name} <span aria-hidden="true">|</span> Educational demonstration platform
           </p>
           <p className={styles.notice}>
-            Unofficial educational project: not affiliated with, endorsed by, or connected to The Daily Star. All articles,
-            people and advertisements are fictional demonstration content and photographs are AI-generated, so this page
-            must not be mistaken for the publication.
+            {brand.name} is an educational news platform created to demonstrate modern digital publishing and frontend
+            development. Articles, images and advertisements may contain fictional or demonstration content.
           </p>
         </div>
       </div>

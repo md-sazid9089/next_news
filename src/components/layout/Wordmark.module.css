@@ -1,6 +1,6 @@
-/* Measured nameplate box: 64px tall, 220px wide at >=1440 (flex-shrinks with the viewport), 173px in the footer,
-   149–220px on mobile and 104px on tablet. The artwork is stretched to fill the box, as on the reference. */
-.wordmark { position: relative; display: block; height: 64px; color: var(--color-headline); line-height: 1; }
+/* Measured nameplate box: 64px tall, 220px wide at >=1440 (flex-shrinks with the viewport), 173px in the footer.
+   The SVG keeps its aspect ratio; smaller screens use the compact monogram lockup. */
+.wordmark { position: relative; display: block; height: 64px; color: var(--color-brand); line-height: 1; }
 .art { display: block; width: 100%; height: 64px; }
 .tag {
   position: absolute; left: 0; bottom: 0; white-space: nowrap;
@@ -9,8 +9,14 @@
 }
 .header { width: 100%; }
 .footer { width: 173px; }
-.mobile { width: clamp(149px, calc(149px + (100vw - 360px) * 0.671), 220px); }
-@media (min-width: 641px) and (max-width: 1024px) {
-  .mobile { width: 104px; }
-  .mobile .tag { display: none; }
+.mobile { width: auto; }
+.monogram {
+  display: flex; align-items: center; gap: 8px; height: 64px;
+  font-family: var(--font-ui); font-weight: 800; letter-spacing: 0.04em; color: var(--color-brand);
+}
+.monogram img { display: block; width: 30px; height: 30px; }
+.shortName { font-size: 18px; line-height: 1; }
+@media (max-width: 1024px) {
+  .monogram img { width: 26px; height: 26px; }
+  .shortName { font-size: 16px; }
 }

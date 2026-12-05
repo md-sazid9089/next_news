@@ -31,7 +31,7 @@ export function HeaderUtilities({ onSearch, onMenu, menuOpen, searchOpen, linksO
           onClick={onSearch}
           aria-label={searchOpen ? 'Close search' : 'Open search'}
           aria-expanded={searchOpen}
-          aria-controls="search-panel"
+          aria-controls="search-panel-desktop"
         >
           {searchOpen ? <X size={20} strokeWidth={1.8} /> : <Search size={18} strokeWidth={2.2} />}
         </button>

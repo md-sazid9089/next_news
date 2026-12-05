@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { Advertisement } from '@/components/common/Advertisement';
 import { ArticleImage } from '@/components/common/ArticleImage';
 import { TextNewsCard } from '@/components/news/TextNewsCard';
+import { brand } from '@/config/brand';
 import { ads } from '@/data/advertisements';
 import { getAuthor } from '@/data/authors';
 import { getCategory } from '@/data/categories';
 import { homepage } from '@/data/homepage';
-import { categoryHref, getArticles, sectionLabel } from '@/lib/articles';
+import { articleHref, categoryHref, getArticles, sectionLabel } from '@/lib/articles';
 import { formatDateTime } from '@/lib/edition';
 import type { Article } from '@/types/article';
 import { BackButton } from './BackButton';
@@ -20,6 +21,18 @@ export function ArticlePage({ article }: { article: Article }) {
   const category = getCategory(article.category);
   const related = getArticles(article.relatedIds);
   const picks = getArticles(homepage.editorsPick).filter((a) => a.id !== article.id).slice(0, 5);
+  const articleJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: article.headline,
+    description: article.summary,
+    image: article.type === 'video' ? undefined : `${brand.siteUrl}${article.image.src}`,
+    datePublished: article.publishedAt,
+    dateModified: article.updatedAt ?? article.publishedAt,
+    author: author ? { '@type': 'Person', name: author.name, url: `${brand.siteUrl}/author/${author.slug}` } : { '@type': 'Organization', name: brand.name },
+    publisher: { '@type': 'Organization', name: brand.name, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` } },
+    mainEntityOfPage: `${brand.siteUrl}${articleHref(article)}`,
+  };
 
   return (
     <div className={`container ${styles.page}`}>
@@ -48,6 +61,7 @@ export function ArticlePage({ article }: { article: Article }) {
         </aside>
 
         <article className={styles.article}>
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
           <h1 className={`headline ${styles.articleTitle}`}>
             {article.prefix && (
               <>

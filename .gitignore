@@ -29,3 +29,7 @@ playwright-report/
 
 # Third-party reference captures (copyrighted; kept local only)
 references/screenshots/original/
+# Generated rebrand QA captures (kept local only)
+references/screenshots/before/
+references/screenshots/after/
+.vercel

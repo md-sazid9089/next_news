@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
   images: {
     formats: ['image/avif', 'image/webp'],
   },
+  async redirects() {
+    return [
+      { source: '/ds-plus/:path*', destination: '/tnn-plus/:path*', permanent: true },
+      { source: '/ds-multimedia/:path*', destination: '/next-multimedia/:path*', permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

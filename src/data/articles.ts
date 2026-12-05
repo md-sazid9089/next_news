@@ -2,7 +2,7 @@ import type { Article, ArticleImage, ArticleType, Region } from '@/types/article
 import { minutesAgo } from '@/lib/edition';
 
 /**
- * Demonstration content for the educational clone. Every headline, summary and
+ * Demonstration content for The Next News. Every headline, summary and
  * paragraph is original copy; photographs are AI-generated local assets.
  * Replace this module with an API/CMS adapter that returns `Article[]`.
  */
@@ -63,8 +63,8 @@ const CATEGORY_CONTEXT: Record<string, string> = {
   culture: 'Organisers said they hoped the programme would reach audiences outside the capital, with touring performances planned for the new year.',
   'slow-reads': 'Taken together, these accounts suggest a story more complicated than the one usually told, and one that rewards patience from the reader.',
   youth: 'Students said they wanted clearer information, fair processes, and a voice in the decisions that shape their campuses.',
-  'ds-plus': 'This report draws on documents reviewed by our team and interviews conducted over several weeks.',
-  'ds-multimedia': 'The video report includes interviews recorded on location and archival footage used for context.',
+  'tnn-plus': 'This report draws on documents reviewed by our team and interviews conducted over several weeks.',
+  'next-multimedia': 'The video report includes interviews recorded on location and archival footage used for context.',
 };
 
 function buildBody(seed: Seed): string[] {
@@ -73,7 +73,7 @@ function buildBody(seed: Seed): string[] {
     CATEGORY_CONTEXT[seed.cat] ?? CATEGORY_CONTEXT.news!,
     'Several people interviewed for this report asked that their names be withheld. Their accounts were consistent on the main points: the problem has been building for some time, and the response so far has been uneven across districts.',
     'Analysts noted that similar situations in the past were resolved only after sustained public attention, and that the coming months would show whether commitments made this week translate into measurable change.',
-    'This is demonstration copy written for an unofficial educational clone of a newspaper homepage. It does not describe real events.',
+    'This is demonstration copy published by The Next News, an educational news platform. It does not describe real events.',
   ];
 }
 
@@ -98,8 +98,8 @@ const DEFAULT_AUTHOR: Record<string, string> = {
 
 const seeds: Seed[] = [
   // Masthead video stories
-  { id: 'm1', cat: 'ds-multimedia', sub: 'explainers', type: 'video', duration: '06:24', h: 'How misleading clips travel across borders during an election season', s: 'We traced three viral videos from their first upload to millions of shares, and found the same small network behind each one.', img: img('phone', 'center 40%'), min: 5 * 60 },
-  { id: 'm2', cat: 'ds-multimedia', sub: 'videos', type: 'video', duration: '04:51', h: 'Inside the river ports that keep the southern economy moving through winter', s: 'Boatmen, porters and traders explain how a single delayed ferry ripples through markets in three districts.', img: img('river', 'center'), min: 9 * 60 },
+  { id: 'm1', cat: 'next-multimedia', sub: 'explainers', type: 'video', duration: '06:24', h: 'How misleading clips travel across borders during an election season', s: 'We traced three viral videos from their first upload to millions of shares, and found the same small network behind each one.', img: img('phone', 'center 40%'), min: 5 * 60 },
+  { id: 'm2', cat: 'next-multimedia', sub: 'videos', type: 'video', duration: '04:51', h: 'Inside the river ports that keep the southern economy moving through winter', s: 'Boatmen, porters and traders explain how a single delayed ferry ripples through markets in three districts.', img: img('river', 'center'), min: 9 * 60 },
 
   // Top News
   { id: 't1', cat: 'news', sub: 'bangladesh', h: 'Bhola fishermen return empty-handed as hilsa catch falls for a third straight season', s: 'Boat owners say rising fuel costs and shifting river channels have pushed many crews into debt.', img: img('river', '30% center'), min: 22, region: { division: 'Barishal', district: 'Bhola' } },
@@ -195,9 +195,9 @@ const seeds: Seed[] = [
   { id: 'sr4', cat: 'slow-reads', sub: 'wisdom', h: 'The quiet economics of the neighbourhood tea stall and the people around it', s: 'A cup of tea costs ten taka. The social network around it is priceless.', img: img('street', '40% center'), min: 6 * DAY },
   { id: 'sr5', cat: 'slow-reads', sub: 'in-focus', h: 'Mapping the many languages spoken in the hill districts before they fade', s: 'Linguists are documenting endangered tongues before the last fluent speakers are gone.', img: img('paddy', '70% center'), min: 6 * DAY + 60, region: { division: 'Chattogram', district: 'Rangamati' } },
 
-  // Star Multimedia
-  { id: 'v1', cat: 'ds-multimedia', sub: 'videos', type: 'video', duration: '05:12', h: "Inside the control room that keeps Dhaka's metro running on schedule, day after day", s: 'Engineers and dispatchers explain how 200 daily trips are planned, monitored and recovered after delays.', img: img('street', '60% center'), min: 4 * DAY },
-  { id: 'v2', cat: 'ds-multimedia', sub: 'explainers', type: 'video', duration: '07:40', h: 'Explained: What a transition timetable could mean for parties, voters and the next polls, step by step', s: 'Key dates, institutions and open questions.', img: img('conference', '40% center'), min: 5 * DAY },
+  // Next Multimedia
+  { id: 'v1', cat: 'next-multimedia', sub: 'videos', type: 'video', duration: '05:12', h: "Inside the control room that keeps Dhaka's metro running on schedule, day after day", s: 'Engineers and dispatchers explain how 200 daily trips are planned, monitored and recovered after delays.', img: img('street', '60% center'), min: 4 * DAY },
+  { id: 'v2', cat: 'next-multimedia', sub: 'explainers', type: 'video', duration: '07:40', h: 'Explained: What a transition timetable could mean for parties, voters and the next polls, step by step', s: 'Key dates, institutions and open questions.', img: img('conference', '40% center'), min: 5 * DAY },
 
   // In Case You Missed It
   { id: 'i1', cat: 'news', sub: 'bangladesh', prefix: 'News Analysis', h: 'Why a distant tariff dispute hits the poorest exporters', s: 'When a large economy needs a pretext for tariffs, small producers on the other side of the world pay the price.', img: img('port', '60% center', true), min: 8 * DAY },

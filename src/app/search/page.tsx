@@ -1,10 +1,10 @@
-import type { Metadata } from 'next';
 import { SearchBox } from '@/components/common/SearchBox';
 import { RegionalNewsSearch } from '@/components/homepage/RegionalNewsSearch';
 import { ListingPage } from '@/components/pages/ListingPage';
 import { searchArticles } from '@/lib/articles';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Search' };
+export const metadata = pageMetadata({ title: 'Search', description: 'Search The Next News demonstration headlines, summaries and sections.', path: '/search' });
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
 

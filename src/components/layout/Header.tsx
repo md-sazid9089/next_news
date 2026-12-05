@@ -77,7 +77,7 @@ export function Header({ stories }: { stories: Article[] }) {
             <Wordmark size="mobile" />
             <div className={styles.mobileActions}>
               <Link href="/bangla" lang="bn" className={styles.utilityLink}>বাংলা</Link>
-              <button type="button" className={styles.iconButton} onClick={toggleSearch} aria-label="Open search" aria-expanded={searchOpen} aria-controls="search-panel">
+              <button type="button" className={styles.iconButton} onClick={toggleSearch} aria-label="Open search" aria-expanded={searchOpen} aria-controls="search-panel-mobile">
                 <Search size={20} />
               </button>
               <button type="button" className={styles.iconButton} onClick={toggleMenu} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="site-menu">

@@ -1,3 +1,4 @@
+import { brand } from '@/config/brand';
 import type { Category } from '@/types/category';
 
 /** Category tree follows the navigation order observed on the reference site. */
@@ -112,8 +113,8 @@ export const categories: Category[] = [
     ],
   },
   {
-    slug: 'ds-plus',
-    name: 'DS+',
+    slug: 'tnn-plus',
+    name: brand.premiumSectionName,
     description: 'Investigations, roundtables, supplements and special projects.',
     inMainNav: true,
     subcategories: [
@@ -126,8 +127,8 @@ export const categories: Category[] = [
     ],
   },
   {
-    slug: 'ds-multimedia',
-    name: 'Star Multimedia',
+    slug: 'next-multimedia',
+    name: brand.multimediaName,
     description: 'Video reports, explainers and documentaries.',
     inMainNav: false,
     subcategories: [

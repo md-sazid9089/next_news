@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
 import { ListingPage } from '@/components/pages/ListingPage';
 import { homepage } from '@/data/homepage';
 import { getArticles, getLatest } from '@/lib/articles';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Top News Center' };
+export const metadata = pageMetadata({ title: 'Top News Center', path: '/top-news-center' });
 
 export default function TopNewsCenterPage() {
   const top = getArticles([...homepage.topNews, ...homepage.carousel]);

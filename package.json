@@ -1,8 +1,8 @@
 {
-  "name": "daily-star-educational-clone",
+  "name": "the-next-news",
   "version": "0.1.0",
   "private": true,
-  "description": "Unofficial educational frontend clone of The Daily Star homepage layout. Not affiliated with The Daily Star.",
+  "description": "The Next News — an unofficial educational news frontend demonstration. Not affiliated with The Daily Star.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

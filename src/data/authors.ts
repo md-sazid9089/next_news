@@ -9,7 +9,7 @@ export const authors: Author[] = [
   { slug: 'sumaiya-islam', name: 'Sumaiya Islam', role: 'Culture Writer', initials: 'SI', bio: 'Sumaiya writes about theatre, cinema, literature and the people who keep Bengali heritage alive.' },
   { slug: 'rafiq-uddin', name: 'Rafiq Uddin', role: 'Contributing Analyst', initials: 'RU', bio: 'Rafiq is an economist who writes on fiscal policy, energy and regional connectivity.' },
   { slug: 'mehnaz-karim', name: 'Mehnaz Karim', role: 'Environment Correspondent', initials: 'MK', bio: 'Mehnaz reports on climate adaptation, rivers and coastal communities.' },
-  { slug: 'desk-report', name: 'Star Desk', role: 'Staff', initials: 'SD', bio: 'Reports compiled by the newsroom desk from correspondents and agencies.' },
+  { slug: 'desk-report', name: 'TNN Desk', role: 'Staff', initials: 'TD', bio: 'Reports compiled by the newsroom desk from correspondents and agencies.' },
 ];
 
 export function getAuthor(slug: string | undefined): Author | undefined {

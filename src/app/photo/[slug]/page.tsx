@@ -7,6 +7,7 @@ import { GalleryViewer } from '@/components/pages/GalleryViewer';
 import { galleries, getGallery } from '@/data/galleries';
 import { formatDate } from '@/lib/edition';
 import styles from '@/components/pages/pages.module.css';
+import { pageMetadata } from '@/lib/seo';
 
 export const dynamicParams = false;
 
@@ -15,8 +16,9 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps<'/photo/[slug]'>): Promise<Metadata> {
-  const gallery = getGallery((await params).slug);
-  return { title: gallery?.title ?? 'Gallery' };
+  const { slug } = await params;
+  const gallery = getGallery(slug);
+  return pageMetadata({ title: gallery?.title ?? 'Gallery', path: `/photo/${slug}` });
 }
 
 export default async function GalleryPage({ params }: PageProps<'/photo/[slug]'>) {
