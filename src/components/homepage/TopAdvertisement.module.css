@@ -1,7 +1,2 @@
-.band { background: var(--color-surface); display: flex; justify-content: center; }
-.desktop { padding: 15px 12px 23px; min-height: 128px; width: 100%; display: flex; justify-content: center; }
-.mobile { display: none; }
-@media (max-width: 767px) {
-  .desktop { display: none; }
-  .mobile { display: block; width: 100%; padding-bottom: 7.5px; }
-}
+.banner { display: block; width: 100%; background: var(--color-brand); }
+.banner img { display: block; width: 100%; height: auto; }
