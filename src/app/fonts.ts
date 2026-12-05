@@ -24,6 +24,7 @@ export const libreCaslonCondensed = Libre_Caslon_Condensed({
   subsets: ['latin'],
   variable: '--font-headline-serif',
   display: 'swap',
+  adjustFontFallback: false,
 });
 
 /** Bengali glyphs for the "বাংলা" edition link. */
