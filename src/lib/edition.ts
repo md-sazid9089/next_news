@@ -3,6 +3,9 @@
  * relative timestamps are deterministic on the server and the client. Display
  * formatting still uses the Asia/Dhaka timezone explicitly.
  */
+import type { Locale } from '@/i18n/config';
+import { localizeDigits } from '@/i18n/format';
+
 export const EDITION_DATE = new Date('2026-12-04T12:00:00+06:00');
 
 const MONTHS = [
@@ -10,6 +13,20 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS_BN = [
+  'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+  'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+];
+const DAYS_BN = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+
+function banglaDayPeriod(hour: number): string {
+  if (hour >= 4 && hour < 6) return 'ভোর';
+  if (hour >= 6 && hour < 12) return 'সকাল';
+  if (hour >= 12 && hour < 15) return 'দুপুর';
+  if (hour >= 15 && hour < 18) return 'বিকেল';
+  if (hour >= 18 && hour < 20) return 'সন্ধ্যা';
+  return 'রাত';
+}
 
 const dhakaDateTime = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Dhaka',
@@ -49,22 +66,27 @@ export function minutesAgo(minutes: number): string {
 }
 
 /** "3 December 2026" — rendered uppercase by metadata styles. */
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, locale: Locale = 'en'): string {
   const d = toDhaka(new Date(iso));
+  if (locale === 'bn') return localizeDigits(`${d.day} ${MONTHS_BN[d.month]} ${d.year}`, locale);
   return `${d.day} ${MONTHS[d.month]} ${d.year}`;
 }
 
 /** "Friday, December 4, 2026" */
-export function formatLongDate(date: Date = EDITION_DATE): string {
+export function formatLongDate(date: Date = EDITION_DATE, locale: Locale = 'en'): string {
   const d = toDhaka(date);
+  if (locale === 'bn') return localizeDigits(`${DAYS_BN[d.weekday]}, ${d.day} ${MONTHS_BN[d.month]} ${d.year}`, locale);
   return `${DAYS[d.weekday]}, ${MONTHS[d.month]} ${d.day}, ${d.year}`;
 }
 
 /** "Fri Dec 4, 2026 12:00 PM" — used on article detail pages. */
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, locale: Locale = 'en'): string {
   const d = toDhaka(new Date(iso));
   const hour12 = d.hour % 12 === 0 ? 12 : d.hour % 12;
   const minute = d.minute.toString().padStart(2, '0');
+  if (locale === 'bn') {
+    return localizeDigits(`${DAYS_BN[d.weekday]}, ${d.day} ${MONTHS_BN[d.month]} ${d.year}, ${banglaDayPeriod(d.hour)} ${hour12}:${minute}`, locale);
+  }
   return `${DAYS[d.weekday]?.slice(0, 3)} ${MONTHS[d.month]?.slice(0, 3)} ${d.day}, ${d.year} ${hour12}:${minute} ${d.hour < 12 ? 'AM' : 'PM'}`;
 }
 
@@ -72,11 +94,16 @@ export function formatDateTime(iso: string): string {
  * Mirrors the reference site's "22 MIN(S)" / "6 HOUR(S)" labels for stories
  * published within the last day, falling back to a calendar date.
  */
-export function formatRelative(iso: string): string {
+export function formatRelative(iso: string, locale: Locale = 'en'): string {
   const diff = EDITION_DATE.getTime() - new Date(iso).getTime();
   const minutes = Math.max(1, Math.round(diff / 60_000));
-  if (minutes < 60) return `${minutes} min(s)`;
   const hours = Math.floor(minutes / 60);
+  if (locale === 'bn') {
+    if (minutes < 60) return `${localizeDigits(minutes, locale)} মিনিট আগে`;
+    if (hours < 24) return `${localizeDigits(hours, locale)} ঘণ্টা আগে`;
+    return formatDate(iso, locale);
+  }
+  if (minutes < 60) return `${minutes} min(s)`;
   if (hours < 24) return `${hours} hour(s)`;
   return formatDate(iso);
 }

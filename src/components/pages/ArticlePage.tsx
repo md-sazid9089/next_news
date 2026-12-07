@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { Advertisement } from '@/components/common/Advertisement';
 import { ArticleImage } from '@/components/common/ArticleImage';
 import { TextNewsCard } from '@/components/news/TextNewsCard';
@@ -7,6 +7,9 @@ import { ads } from '@/data/advertisements';
 import { getAuthor } from '@/data/authors';
 import { getCategory } from '@/data/categories';
 import { homepage } from '@/data/homepage';
+import { localizeAuthor, localizeCategory } from '@/i18n/content';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import { articleHref, categoryHref, getArticles, sectionLabel } from '@/lib/articles';
 import { formatDateTime } from '@/lib/edition';
 import type { Article } from '@/types/article';
@@ -16,11 +19,16 @@ import { VideoPlayerDemo } from './VideoPlayerDemo';
 import styles from './pages.module.css';
 
 /** Article detail: Editor's Pick rail, 736px reading column, ads and related stories. */
-export function ArticlePage({ article }: { article: Article }) {
-  const author = getAuthor(article.authorId);
+export function ArticlePage({ article, locale = 'en' }: { article: Article; locale?: Locale }) {
+  const baseAuthor = getAuthor(article.authorId);
+  const author = baseAuthor ? localizeAuthor(baseAuthor, locale) : undefined;
   const category = getCategory(article.category);
-  const related = getArticles(article.relatedIds);
-  const picks = getArticles(homepage.editorsPick).filter((a) => a.id !== article.id).slice(0, 5);
+  const localizedCategory = category ? localizeCategory(category, locale) : undefined;
+  const related = getArticles(article.relatedIds, locale);
+  const picks = getArticles(homepage.editorsPick, locale).filter((a) => a.id !== article.id).slice(0, 5);
+  const localePrefix = locale === 'bn' ? '/bn' : '';
+  const articlePath = articleHref(article);
+  const canonicalPath = `${localePrefix}${articlePath}`;
   const articleJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
@@ -29,19 +37,19 @@ export function ArticlePage({ article }: { article: Article }) {
     image: article.type === 'video' ? undefined : `${brand.siteUrl}${article.image.src}`,
     datePublished: article.publishedAt,
     dateModified: article.updatedAt ?? article.publishedAt,
-    author: author ? { '@type': 'Person', name: author.name, url: `${brand.siteUrl}/author/${author.slug}` } : { '@type': 'Organization', name: brand.name },
+    author: author ? { '@type': 'Person', name: author.name, url: `${brand.siteUrl}${localePrefix}/author/${author.slug}` } : { '@type': 'Organization', name: brand.name },
     publisher: { '@type': 'Organization', name: brand.name, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` } },
-    mainEntityOfPage: `${brand.siteUrl}${articleHref(article)}`,
+    mainEntityOfPage: `${brand.siteUrl}${canonicalPath}`,
   };
 
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.articleTop}>
-        <BackButton fallback={categoryHref(article.category)} />
-        <nav aria-label="Breadcrumb" className={styles.crumbs}>
-          <Link href="/">Home</Link>
+        <BackButton fallback={categoryHref(article.category)} label={t(locale, 'back')} />
+        <nav aria-label={t(locale, 'breadcrumb')} className={styles.crumbs}>
+          <Link href="/">{t(locale, 'home')}</Link>
           <span aria-hidden="true">/</span>
-          <Link href={categoryHref(article.category)}>{category?.name ?? article.category}</Link>
+          <Link href={categoryHref(article.category)}>{localizedCategory?.name ?? article.category}</Link>
           {article.subcategory && (
             <>
               <span aria-hidden="true">/</span>
@@ -51,8 +59,8 @@ export function ArticlePage({ article }: { article: Article }) {
         </nav>
       </div>
       <div className={styles.articleLayout}>
-        <aside className={`${styles.articleLeft} desktop-only`} aria-label="Editor's Pick">
-          <h2 className={styles.railTitle}>Editor&apos;s Pick</h2>
+        <aside className={`${styles.articleLeft} desktop-only`} aria-label={t(locale, 'editorPick')}>
+          <h2 className={styles.railTitle}>{t(locale, 'editorPick')}</h2>
           {picks.map((a) => (
             <div key={a.id} className={styles.railItem}>
               <TextNewsCard article={a} titleSize={18} tracking={0.2} time="date" as="h3" />
@@ -78,15 +86,15 @@ export function ArticlePage({ article }: { article: Article }) {
                 </p>
               )}
               <p className="meta">
-                Published: <time dateTime={article.publishedAt}>{formatDateTime(article.publishedAt)}</time>
+                {t(locale, 'published')}: <time dateTime={article.publishedAt}>{formatDateTime(article.publishedAt, locale)}</time>
                 {article.updatedAt && (
-                  <> · Updated: <time dateTime={article.updatedAt}>{formatDateTime(article.updatedAt)}</time></>
+                  <>{' · '}{t(locale, 'updated')}: <time dateTime={article.updatedAt}>{formatDateTime(article.updatedAt, locale)}</time></>
                 )}
                 {' · '}
                 <Link href={categoryHref(article.category, article.subcategory)}>{sectionLabel(article)}</Link>
               </p>
             </div>
-            <ShareButton title={article.headline} />
+            <ShareButton title={article.headline} label={t(locale, 'share')} copiedLabel={t(locale, 'linkCopied')} />
           </div>
 
           {article.type === 'video' ? (
@@ -105,11 +113,11 @@ export function ArticlePage({ article }: { article: Article }) {
           </div>
         </article>
 
-        <aside className={styles.articleRight} aria-label="Related">
+        <aside className={styles.articleRight} aria-label={t(locale, 'relatedStories')}>
           <div className="desktop-only">
             <Advertisement ad={ads.rail1} />
           </div>
-          <h2 className={styles.railTitle}>Related News</h2>
+          <h2 className={styles.railTitle}>{t(locale, 'relatedStories')}</h2>
           {related.map((a) => (
             <div key={a.id} className={styles.railItem}>
               <TextNewsCard article={a} titleSize={20} time="date" as="h3" />

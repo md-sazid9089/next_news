@@ -4,6 +4,8 @@ import { ArticleImage } from '@/components/common/ArticleImage';
 import { Headline } from '@/components/news/Headline';
 import { NewsMetadata } from '@/components/news/NewsMetadata';
 import { articleHref } from '@/lib/articles';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import type { Article } from '@/types/article';
 import styles from './MissedNews.module.css';
 
@@ -12,13 +14,14 @@ interface Props {
   beside: Article[];
   imageRow: Article[];
   textRow: Article[];
+  locale?: Locale;
 }
 
 /** "In Case You Missed It": horizontal lead, two text-first cards, then 5 image + 5 text stories. */
-export function MissedNews({ lead, beside, imageRow, textRow }: Props) {
+export function MissedNews({ lead, beside, imageRow, textRow, locale = 'en' }: Props) {
   return (
     <section className={styles.section} aria-labelledby="icymi">
-      <SectionHeading title="In Case You Missed It" href="/todays-news" />
+      <SectionHeading title={t(locale, 'missedNews')} href="/todays-news" />
       <div className={styles.top}>
         <article className={styles.lead}>
           <div className={styles.leadImage}>

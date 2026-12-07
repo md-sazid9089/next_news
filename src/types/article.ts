@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/config';
+
 export type ArticleType =
   | 'news'
   | 'opinion'
@@ -43,6 +45,10 @@ export interface Article {
   byline?: string;
   /** Video duration for multimedia items, e.g. "04:12". */
   duration?: string;
+  /** Localized section label used in metadata rows. */
+  sectionLabel?: string;
+  /** Language of the localized copy; undefined means English. */
+  locale?: Locale;
 }
 
 export interface Author {
@@ -61,6 +67,7 @@ export interface Gallery {
   cover: ArticleImage;
   photos: ArticleImage[];
   summary: string;
+  locale?: Locale;
 }
 
 export interface Advertisement {

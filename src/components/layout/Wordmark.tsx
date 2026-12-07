@@ -1,4 +1,8 @@
-import Link from 'next/link';
+'use client';
+
+import Link from '@/components/i18n/LocaleLink';
+import { t } from '@/i18n/messages';
+import { useLocale } from '@/i18n/useLocale';
 import { brand } from '@/config/brand';
 import { NAMEPLATE_PATH } from './nameplatePath';
 import styles from './Wordmark.module.css';
@@ -8,7 +12,8 @@ import styles from './Wordmark.module.css';
  * compact N mark plus TNN so the header height and navigation controls stay unchanged.
  */
 export function Wordmark({ size = 'header', showTag = true }: { size?: 'header' | 'footer' | 'mobile'; showTag?: boolean }) {
-  const label = `Home — ${brand.name}`;
+  const locale = useLocale();
+  const label = t(locale, 'homeLabel', { brand: brand.name });
 
   if (size === 'mobile') {
     return (

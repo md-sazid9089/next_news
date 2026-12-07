@@ -7,6 +7,8 @@ import { articleHref, getByCategory, sectionLabel } from '@/lib/articles';
 import { formatRelative } from '@/lib/edition';
 import type { Article } from '@/types/article';
 import type { Category } from '@/types/category';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import { SubNav } from './SubNav';
 import styles from './pages.module.css';
 
@@ -20,7 +22,7 @@ function LeadPair({ articles }: { articles: Article[] }) {
           image={a.image}
           title={a.headline}
           prefix={a.prefix}
-          metaPrimary={formatRelative(a.publishedAt)}
+          metaPrimary={formatRelative(a.publishedAt, a.locale)}
           metaSecondary={sectionLabel(a)}
           dateTime={a.publishedAt}
           aspect="16 / 9"
@@ -47,20 +49,20 @@ function CardRow({ articles }: { articles: Article[] }) {
 }
 
 /** Section landing page: lead pair, a five-card row and one block per subcategory. */
-export function CategoryPage({ category, subcategory }: { category: Category; subcategory?: string }) {
+export function CategoryPage({ category, subcategory, locale = 'en' }: { category: Category; subcategory?: string; locale?: Locale }) {
   const sub = category.subcategories.find((s) => s.slug === subcategory);
-  const list = getByCategory(category.slug, subcategory);
+  const list = getByCategory(category.slug, subcategory, locale);
   const isMultimedia = category.slug === 'next-multimedia';
 
   return (
     <>
       <div className="container desktop-only">
-        <SubNav category={category} active={subcategory} />
+        <SubNav category={category} active={subcategory} locale={locale} />
       </div>
       <div className={`container ${styles.page}`}>
         <SectionHeading as="h1" title={sub ? sub.name : category.name} href={sub ? `/${category.slug}` : undefined} />
         {list.length === 0 && (
-          <p className={styles.empty}>No demonstration stories have been added to this section yet.</p>
+          <p className={styles.empty}>{t(locale, 'emptyCategory')}</p>
         )}
 
         {isMultimedia ? (
@@ -82,7 +84,7 @@ export function CategoryPage({ category, subcategory }: { category: Category; su
                   </div>
                 )
               : category.subcategories.map((s) => {
-                  const items = getByCategory(category.slug, s.slug);
+                  const items = getByCategory(category.slug, s.slug, locale);
                   if (items.length === 0) return null;
                   return (
                     <section key={s.slug} className={styles.subBlock}>

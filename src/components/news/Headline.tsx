@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { articleHref } from '@/lib/articles';
 import type { Article } from '@/types/article';
 

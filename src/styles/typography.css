@@ -43,3 +43,16 @@
 @media (max-width: 1024px) {
   .headline-28 { font-size: 22px !important; line-height: 22px !important; letter-spacing: calc(0.66px + var(--headline-track)) !important; }
 }
+
+/* Bangla edition: Noto Bengali faces with taller line boxes for conjuncts and vowel signs.
+   English typography is untouched; these rules only apply when <html lang="bn">. */
+html[lang='bn'] {
+  --font-headline: var(--font-bengali-serif), var(--font-headline-serif), 'Times New Roman', serif;
+  --font-body: var(--font-bengali-serif), var(--font-ibm-plex-serif), Georgia, serif;
+  --font-ui: var(--font-bengali), var(--font-inter), system-ui, sans-serif;
+  --headline-track: 0px;
+}
+html[lang='bn'] body { line-height: 1.75; }
+html[lang='bn'] .headline { font-size-adjust: none; letter-spacing: 0 !important; line-height: 1.38 !important; font-weight: 600; }
+html[lang='bn'] .meta { line-height: 1.5; letter-spacing: 0; }
+html[lang='bn'] .intro { line-height: 1.65; }

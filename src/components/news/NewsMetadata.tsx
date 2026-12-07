@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function NewsMetadata({ article, time = 'relative', showSection = true, light, className }: Props) {
-  const label = time === 'relative' ? formatRelative(article.publishedAt) : formatDate(article.publishedAt);
+  const label = time === 'relative' ? formatRelative(article.publishedAt, article.locale) : formatDate(article.publishedAt, article.locale);
   return (
     <div className={`meta ${styles.meta} ${light ? styles.metaLight : ''} ${className ?? ''}`}>
       <time dateTime={article.publishedAt}>{label}</time>

@@ -1,5 +1,8 @@
 import { CircleUserRound, Search, X } from 'lucide-react';
-import Link from 'next/link';
+import LocaleLink from '@/components/i18n/LocaleLink';
+import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
+import { useLocale } from '@/i18n/useLocale';
+import { t } from '@/i18n/messages';
 import styles from './Header.module.css';
 
 interface Props {
@@ -7,11 +10,9 @@ interface Props {
   onMenu: () => void;
   menuOpen: boolean;
   searchOpen: boolean;
-  /** Hide the search/menu controls, used by the open-menu top bar. */
   linksOnly?: boolean;
 }
 
-/** Three-bar hamburger glyph (measured 20x14). */
 function BurgerGlyph() {
   return (
     <svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true">
@@ -20,8 +21,8 @@ function BurgerGlyph() {
   );
 }
 
-/** Search, Bangla edition, E-paper, Today's News, profile and hamburger controls. */
 export function HeaderUtilities({ onSearch, onMenu, menuOpen, searchOpen, linksOnly }: Props) {
+  const locale = useLocale();
   return (
     <div className={styles.utilities}>
       {!linksOnly && (
@@ -29,7 +30,7 @@ export function HeaderUtilities({ onSearch, onMenu, menuOpen, searchOpen, linksO
           type="button"
           className={`${styles.iconButton} ${styles.search}`}
           onClick={onSearch}
-          aria-label={searchOpen ? 'Close search' : 'Open search'}
+          aria-label={t(locale, searchOpen ? 'closeSearch' : 'openSearch')}
           aria-expanded={searchOpen}
           aria-controls="search-panel-desktop"
         >
@@ -37,13 +38,13 @@ export function HeaderUtilities({ onSearch, onMenu, menuOpen, searchOpen, linksO
         </button>
       )}
       <ul className={styles.utilityLinks}>
-        <li><Link href="/bangla" lang="bn" className={styles.utilityLink}>বাংলা</Link></li>
-        <li><Link href="/e-paper" className={styles.utilityLink}>E-paper</Link></li>
-        <li><Link href="/todays-news" className={styles.utilityLink}>Today’s News</Link></li>
+        <li><LanguageSwitch className={styles.utilityLink} /></li>
+        <li><LocaleLink href="/e-paper" className={styles.utilityLink}>{t(locale, 'ePaper')}</LocaleLink></li>
+        <li><LocaleLink href="/todays-news" className={styles.utilityLink}>{t(locale, 'todaysNews')}</LocaleLink></li>
         <li>
-          <Link href="/account" className={styles.profileLink} aria-label="Account (demonstration only)">
+          <LocaleLink href="/account" className={styles.profileLink} aria-label={t(locale, 'accountDemo')}>
             <CircleUserRound size={20} strokeWidth={1.6} />
-          </Link>
+          </LocaleLink>
         </li>
       </ul>
       {!linksOnly && (
@@ -51,7 +52,7 @@ export function HeaderUtilities({ onSearch, onMenu, menuOpen, searchOpen, linksO
           type="button"
           className={`${styles.iconButton} ${styles.burger}`}
           onClick={onMenu}
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={t(locale, menuOpen ? 'closeMenu' : 'openMenu')}
           aria-expanded={menuOpen}
           aria-controls="site-menu"
         >

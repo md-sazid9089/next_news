@@ -3,6 +3,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
+import { localizeDigits } from '@/i18n/format';
+import { t } from '@/i18n/messages';
+import { useLocale } from '@/i18n/useLocale';
 import type { Article } from '@/types/article';
 import styles from './NewsCarousel.module.css';
 
@@ -13,6 +16,7 @@ import styles from './NewsCarousel.module.css';
  * Infinite looping uses three copies of the slides and a silent jump back to the middle copy.
  */
 export function NewsCarousel({ articles }: { articles: Article[] }) {
+  const locale = useLocale();
   const n = articles.length;
   const copies = 3;
   const [pos, setPos] = useState(n); // index into the tripled track; the middle copy starts at n
@@ -43,7 +47,7 @@ export function NewsCarousel({ articles }: { articles: Article[] }) {
     <section
       className={styles.carousel}
       aria-roledescription="carousel"
-      aria-label="More top stories"
+      aria-label={t(locale, 'moreTopStories')}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') next();
         if (e.key === 'ArrowLeft') prev();
@@ -73,7 +77,7 @@ export function NewsCarousel({ articles }: { articles: Article[] }) {
                 className={`${styles.slide} ${index === pos + 1 ? styles.second : ''}`}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${i + 1} of ${n}`}
+                aria-label={t(locale, 'slideOf', { n: localizeDigits(i + 1, locale), total: localizeDigits(n, locale) })}
                 aria-hidden={!middleCopy || undefined}
                 inert={!middleCopy || undefined}
               >
@@ -89,7 +93,7 @@ export function NewsCarousel({ articles }: { articles: Article[] }) {
             <button
               key={a.id}
               type="button"
-              aria-label={`Go to news slide ${i + 1}`}
+              aria-label={t(locale, 'goToSlide', { n: localizeDigits(i + 1, locale) })}
               aria-current={i === active ? 'true' : undefined}
               className={`${styles.dot} ${i === active ? styles.dotActive : ''}`}
               onClick={() => goTo(i)}
@@ -97,10 +101,10 @@ export function NewsCarousel({ articles }: { articles: Article[] }) {
           ))}
         </div>
         <div className={styles.arrows}>
-          <button type="button" className={styles.arrow} onClick={prev} aria-label="Previous news">
+          <button type="button" className={styles.arrow} onClick={prev} aria-label={t(locale, 'previousNews')}>
             <ChevronLeft size={14} strokeWidth={3} />
           </button>
-          <button type="button" className={styles.arrow} onClick={next} aria-label="Next news">
+          <button type="button" className={styles.arrow} onClick={next} aria-label={t(locale, 'nextNews')}>
             <ChevronRight size={14} strokeWidth={3} />
           </button>
         </div>

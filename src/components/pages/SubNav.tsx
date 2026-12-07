@@ -1,11 +1,13 @@
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import type { Category } from '@/types/category';
 import styles from './pages.module.css';
 
 /** Horizontal subcategory bar shown under the main navigation on section pages. */
-export function SubNav({ category, active }: { category: Category; active?: string }) {
+export function SubNav({ category, active, locale = 'en' }: { category: Category; active?: string; locale?: Locale }) {
   return (
-    <nav aria-label={`${category.name} sections`} className={styles.subNav}>
+    <nav aria-label={t(locale, 'subSections', { name: category.name })} className={styles.subNav}>
       <ul>
         {category.subcategories.map((sub) => (
           <li key={sub.slug}>

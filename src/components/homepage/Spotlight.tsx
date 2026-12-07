@@ -2,14 +2,16 @@ import { Advertisement } from '@/components/common/Advertisement';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
 import { ads } from '@/data/advertisements';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import type { Article } from '@/types/article';
 import styles from './Spotlight.module.css';
 
 /** Two large stories, four smaller ones beneath and a 300px advertising column. */
-export function Spotlight({ large, small }: { large: Article[]; small: Article[] }) {
+export function Spotlight({ large, small, locale = 'en' }: { large: Article[]; small: Article[]; locale?: Locale }) {
   return (
     <section className={styles.section} aria-labelledby="spotlight">
-      <SectionHeading title="Spotlight" href="/slow-reads" />
+      <SectionHeading title={t(locale, 'spotlight')} href="/slow-reads" />
       <div className={styles.layout}>
         <div className={styles.main}>
           <div className={styles.large}>
@@ -23,7 +25,7 @@ export function Spotlight({ large, small }: { large: Article[]; small: Article[]
             ))}
           </div>
         </div>
-        <aside className={styles.side} aria-label="Advertisements">
+        <aside className={styles.side} aria-label={t(locale, 'advertisements')}>
           <Advertisement ad={ads.spotlight1} />
           <Advertisement ad={ads.spotlight2} />
         </aside>

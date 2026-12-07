@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { t } from '@/i18n/messages';
+import { useLocale } from '@/i18n/useLocale';
 import styles from './TopAdvertisement.module.css';
 
 type BannerMedia = 'video' | 'gif' | 'poster';
@@ -19,6 +21,7 @@ function preferredMedia(): BannerMedia {
  * static WebP poster.
  */
 export function TopAdvertisement() {
+  const locale = useLocale();
   const [media, setMedia] = useState<BannerMedia>('video');
 
   useEffect(() => {
@@ -30,7 +33,7 @@ export function TopAdvertisement() {
   }, []);
 
   return (
-    <aside className={styles.banner} aria-label="The Next News header banner">
+    <aside className={styles.banner} aria-label={t(locale, 'headerBanner')}>
       {media === 'video' ? (
         <video
           autoPlay
@@ -38,7 +41,7 @@ export function TopAdvertisement() {
           loop
           playsInline
           poster="/branding/header-banner-poster.webp"
-          aria-label="The Next News animated header banner"
+          aria-label={t(locale, 'animatedHeaderBanner')}
           width={2500}
           height={250}
           onError={() => setMedia('gif')}
@@ -48,7 +51,7 @@ export function TopAdvertisement() {
         </video>
       ) : media === 'gif' ? (
         // eslint-disable-next-line @next/next/no-img-element -- GIF fallback for browsers without video support.
-        <img src="/branding/header-banner.gif" alt="The Next News animated header banner" width={2500} height={250} />
+        <img src="/branding/header-banner.gif" alt={t(locale, 'animatedHeaderBanner')} width={2500} height={250} />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- Static poster for prefers-reduced-motion.
         <img src="/branding/header-banner-poster.webp" alt="" aria-hidden="true" width={2500} height={250} />

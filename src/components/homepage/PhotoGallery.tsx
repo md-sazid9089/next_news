@@ -1,6 +1,8 @@
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { OverlayNewsCard } from '@/components/news/OverlayNewsCard';
 import { formatDate } from '@/lib/edition';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import type { Gallery } from '@/types/article';
 import styles from './PhotoGallery.module.css';
 
@@ -10,7 +12,7 @@ function Tile({ gallery, large }: { gallery: Gallery; large?: boolean }) {
       href={`/photo/${gallery.slug}`}
       image={gallery.cover}
       title={gallery.title}
-      metaPrimary={formatDate(gallery.publishedAt)}
+      metaPrimary={formatDate(gallery.publishedAt, gallery.locale)}
       dateTime={gallery.publishedAt}
       aspect="4 / 3"
       titleSize={large ? 20 : 16}
@@ -27,7 +29,7 @@ function Tile({ gallery, large }: { gallery: Gallery; large?: boolean }) {
  * "In Pictures" mosaic: large central gallery with two beneath it, flanked by
  * three stacked galleries on each side (12-col grid, 3 / 6 / 3).
  */
-export function PhotoGallery({ galleries }: { galleries: Gallery[] }) {
+export function PhotoGallery({ galleries, locale = 'en' }: { galleries: Gallery[]; locale?: Locale }) {
   const [center, ...rest] = galleries;
   if (!center) return null;
   const left = rest.slice(0, 3);
@@ -35,7 +37,7 @@ export function PhotoGallery({ galleries }: { galleries: Gallery[] }) {
   const right = rest.slice(5, 8);
   return (
     <section className={styles.section} aria-labelledby="in-pictures">
-      <SectionHeading title="In Pictures" href="/photo" />
+      <SectionHeading title={t(locale, 'inPictures')} href="/photo" />
       <div className={styles.mosaic}>
         <div className={`${styles.side} ${styles.left}`}>
           {left.map((g) => <Tile key={g.id} gallery={g} />)}

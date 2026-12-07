@@ -10,10 +10,10 @@ export const homepage = {
   supporting: { withImage: ['s1', 's2'], textOnly: ['s3', 's4'] },
   spotlight: { large: ['sp1', 'sp2'], small: ['sp3', 'sp4', 'sp5', 'sp6'] },
   categoryColumns: [
-    { title: 'Opinion', href: '/opinion', more: 'More Opinion', ids: ['o1', 'o2', 'o3', 'o4', 'o5'] },
-    { title: 'Business', href: '/business', more: 'More Business', ids: ['b1', 'b2', 'b3', 'b4', 'b5'] },
-    { title: 'Sports', href: '/sports', more: 'More Sports', ids: ['x1', 'x2', 'x3', 'x4', 'x5'] },
-    { title: 'Entertainment', href: '/culture/entertainment', more: 'More Entertainment', ids: ['e1', 'e2', 'e3', 'e4', 'e5'] },
+    { title: 'Opinion', titleKey: 'opinion', href: '/opinion', more: 'More Opinion', moreKey: 'moreOpinion', ids: ['o1', 'o2', 'o3', 'o4', 'o5'] },
+    { title: 'Business', titleKey: 'business', href: '/business', more: 'More Business', moreKey: 'moreBusiness', ids: ['b1', 'b2', 'b3', 'b4', 'b5'] },
+    { title: 'Sports', titleKey: 'sports', href: '/sports', more: 'More Sports', moreKey: 'moreSports', ids: ['x1', 'x2', 'x3', 'x4', 'x5'] },
+    { title: 'Entertainment', titleKey: 'entertainment', href: '/culture/entertainment', more: 'More Entertainment', moreKey: 'moreEntertainment', ids: ['e1', 'e2', 'e3', 'e4', 'e5'] },
   ],
   feature: [
     ['f1', 'f2', 'f3'],

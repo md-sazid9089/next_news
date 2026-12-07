@@ -3,6 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useId, useState, type FormEvent } from 'react';
 import { divisionNames, divisions } from '@/data/regions';
+import { districtLabel, divisionLabel } from '@/i18n/content/regions';
+import { t } from '@/i18n/messages';
+import { useLocale } from '@/i18n/useLocale';
 import styles from './RegionalNewsSearch.module.css';
 
 /**
@@ -11,6 +14,7 @@ import styles from './RegionalNewsSearch.module.css';
  */
 export function RegionalNewsSearch({ initialDivision = '', initialDistrict = '' }: { initialDivision?: string; initialDistrict?: string }) {
   const router = useRouter();
+  const locale = useLocale();
   const id = useId();
   const [division, setDivision] = useState(initialDivision);
   const [district, setDistrict] = useState(initialDistrict);
@@ -21,15 +25,15 @@ export function RegionalNewsSearch({ initialDivision = '', initialDistrict = '' 
     if (!division) return;
     const params = new URLSearchParams({ division });
     if (district) params.set('district', district);
-    router.push(`/search?${params.toString()}`);
+    router.push(`${locale === 'bn' ? '/bn' : ''}/search?${params.toString()}`);
   };
 
   return (
     <section className={styles.bar} aria-labelledby={`${id}-heading`}>
       <form className={styles.form} onSubmit={onSubmit}>
-        <h2 id={`${id}-heading`} className={styles.heading}>News From Your Area</h2>
+        <h2 id={`${id}-heading`} className={styles.heading}>{t(locale, 'newsFromYourArea')}</h2>
         <div className={styles.selects}>
-          <label className="visually-hidden" htmlFor={`${id}-division`}>Division</label>
+          <label className="visually-hidden" htmlFor={`${id}-division`}>{t(locale, 'division')}</label>
           <select
             id={`${id}-division`}
             className={styles.select}
@@ -39,12 +43,12 @@ export function RegionalNewsSearch({ initialDivision = '', initialDistrict = '' 
               setDistrict('');
             }}
           >
-            <option value="">Division</option>
+            <option value="">{t(locale, 'division')}</option>
             {divisionNames.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{divisionLabel(d, locale)}</option>
             ))}
           </select>
-          <label className="visually-hidden" htmlFor={`${id}-district`}>District</label>
+          <label className="visually-hidden" htmlFor={`${id}-district`}>{t(locale, 'district')}</label>
           <select
             id={`${id}-district`}
             className={styles.select}
@@ -52,13 +56,13 @@ export function RegionalNewsSearch({ initialDivision = '', initialDistrict = '' 
             onChange={(e) => setDistrict(e.target.value)}
             disabled={!division}
           >
-            <option value="">District</option>
+            <option value="">{t(locale, 'district')}</option>
             {districts.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{districtLabel(d, locale)}</option>
             ))}
           </select>
         </div>
-        <button type="submit" className={styles.button} disabled={!division}>Search</button>
+        <button type="submit" className={styles.button} disabled={!division}>{t(locale, 'searchButton')}</button>
       </form>
     </section>
   );

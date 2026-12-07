@@ -1,6 +1,10 @@
 import { brand } from '@/config/brand';
 import { Facebook, Instagram, Linkedin, Twitter, Youtube } from 'lucide-react';
-import Link from 'next/link';
+import LocaleLink from '@/components/i18n/LocaleLink';
+import { getStaticPage } from '@/data/staticPages';
+import { localizeStaticPage } from '@/i18n/content';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import { footerLinks } from './footerLinks';
 import { Wordmark } from './Wordmark';
 import styles from './Footer.module.css';
@@ -23,18 +27,24 @@ const social = [
   { label: 'Instagram', href: brand.social.instagram, icon: <Instagram size={18} /> },
 ];
 
-export function Footer() {
+function footerLabel(href: string, locale: Locale): string {
+  const slug = href.replace(/^\//, '');
+  const page = getStaticPage(slug);
+  return page ? localizeStaticPage(page, locale).title : href;
+}
+
+export function Footer({ locale = 'en' }: { locale?: Locale }) {
   return (
     <footer className={styles.footer}>
       <div className="container">
         <div className={styles.top}>
           <Wordmark size="footer" />
           <div className={styles.follow}>
-            <span className={styles.followLabel}>Follow Us</span>
+            <span className={styles.followLabel}>{t(locale, 'followUs')}</span>
             <ul className={styles.social}>
               {social.map((s) => (
                 <li key={s.label}>
-                  <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`${s.label} (external site, demo link)`}>
+                  <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={t(locale, 'externalDemoLink', { label: s.label })}>
                     {s.icon}
                   </a>
                 </li>
@@ -42,20 +52,19 @@ export function Footer() {
             </ul>
           </div>
         </div>
-        <nav aria-label="Footer">
+        <nav aria-label={t(locale, 'footerNav')}>
           <ul className={styles.links}>
             {footerLinks.map((l) => (
-              <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
+              <li key={l.href}><LocaleLink href={l.href}>{footerLabel(l.href, locale)}</LocaleLink></li>
             ))}
           </ul>
         </nav>
         <div className={styles.copyright}>
           <p className={styles.credit}>
-            © 2026 {brand.name} <span aria-hidden="true">|</span> Educational demonstration platform
+            © 2026 {brand.name} <span aria-hidden="true">|</span> {t(locale, 'credit')}
           </p>
           <p className={styles.notice}>
-            {brand.name} is an educational news platform created to demonstrate modern digital publishing and frontend
-            development. Articles, images and advertisements may contain fictional or demonstration content.
+            {brand.name} {t(locale, 'footerNotice')}
           </p>
         </div>
       </div>

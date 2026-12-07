@@ -23,8 +23,8 @@
 
 /* ---------- aside (thumbnail left) ---------- */
 .aside { display: flex; gap: 20px; min-width: 0; }
-.asideThumb { flex: none; width: var(--thumb); }
-.asideContent { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-width: 0; flex: 1; }
+.asideThumb { flex: 0 1 var(--thumb); width: var(--thumb); min-width: min(var(--thumb), 40%); } /* yields only when the column is narrower than the thumbnail */
+.asideContent { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-width: auto; flex: 1; }
 
 /* ---------- compact masthead story ---------- */
 .compact { display: flex; align-items: center; gap: 10px; min-width: 0; }

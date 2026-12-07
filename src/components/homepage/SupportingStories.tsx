@@ -1,12 +1,14 @@
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
 import { TextNewsCard } from '@/components/news/TextNewsCard';
+import type { Locale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import type { Article } from '@/types/article';
 import styles from './MainNewsGrid.module.css';
 
 /** Column 3: narrow column of two image stories followed by two text-only opinion pieces. */
-export function SupportingStories({ withImage, textOnly }: { withImage: Article[]; textOnly: Article[] }) {
+export function SupportingStories({ withImage, textOnly, locale = 'en' }: { withImage: Article[]; textOnly: Article[]; locale?: Locale }) {
   return (
-    <section className={styles.supportCol} aria-label="More stories">
+    <section className={styles.supportCol} aria-label={t(locale, 'moreStories')}>
       <div className={styles.supportList}>
         {withImage.map((article) => (
           <div key={article.id} className={styles.supportItem}>

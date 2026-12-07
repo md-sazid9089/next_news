@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from 'next';
+import { notFound } from 'next/navigation';
 import { brand } from '@/config/brand';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { TopAdvertisement } from '@/components/homepage/TopAdvertisement';
 import { homepage } from '@/data/homepage';
+import { locales, isLocale } from '@/i18n/config';
+import { t } from '@/i18n/messages';
 import { getArticles } from '@/lib/articles';
-import { ibmPlexSerif, inter, libreCaslonCondensed, notoSansBengali, unifraktur } from './fonts';
+import { ibmPlexSerif, inter, libreCaslonCondensed, notoSansBengali, notoSerifBengali, unifraktur } from '../fonts';
 import '@/styles/tokens.css';
 import '@/styles/globals.css';
 import '@/styles/typography.css';
@@ -51,25 +54,30 @@ export const viewport: Viewport = {
   themeColor: brand.primaryColor,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const stories = getArticles(homepage.mastheadStories);
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
+
+export default async function RootLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
+  const { locale: rawLocale } = await params;
+  if (!isLocale(rawLocale)) notFound();
+  const locale = rawLocale;
+  const stories = getArticles(homepage.mastheadStories, locale);
   const logoUrl = `${brand.siteUrl}${brand.logo.icon512}`;
   const structuredData = [
     { '@context': 'https://schema.org', '@type': 'Organization', name: brand.name, url: brand.siteUrl, logo: logoUrl },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: brand.name, url: brand.siteUrl, publisher: { '@type': 'Organization', name: brand.name, logo: logoUrl } },
   ];
+  const fontClass = `${ibmPlexSerif.variable} ${inter.variable} ${libreCaslonCondensed.variable} ${unifraktur.variable} ${locale === 'bn' ? `${notoSansBengali.variable} ${notoSerifBengali.variable}` : ''}`;
   return (
-    <html
-      lang="en"
-      className={`${ibmPlexSerif.variable} ${inter.variable} ${libreCaslonCondensed.variable} ${notoSansBengali.variable} ${unifraktur.variable}`}
-    >
-      <body>
+    <html lang={locale} className={fontClass} data-locale={locale}>
+      <body className={locale === 'bn' ? 'bn' : undefined}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-        <a href="#main" className="skip-link">Skip to content</a>
+        <a href="#main" className="skip-link">{t(locale, 'skipToContent')}</a>
         <TopAdvertisement />
-        <Header stories={stories} />
+        <Header stories={stories} locale={locale} />
         <main id="main">{children}</main>
-        <Footer />
+        <Footer locale={locale} />
       </body>
     </html>
   );

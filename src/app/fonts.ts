@@ -1,4 +1,4 @@
-import { IBM_Plex_Serif, Inter, Libre_Caslon_Condensed, Noto_Sans_Bengali, UnifrakturMaguntia } from 'next/font/google';
+import { IBM_Plex_Serif, Inter, Libre_Caslon_Condensed, Noto_Sans_Bengali, Noto_Serif_Bengali, UnifrakturMaguntia } from 'next/font/google';
 
 /** Body copy: IBM Plex Serif (same family as the reference). */
 export const ibmPlexSerif = IBM_Plex_Serif({
@@ -32,6 +32,15 @@ export const notoSansBengali = Noto_Sans_Bengali({
   subsets: ['bengali'],
   weight: ['500'],
   variable: '--font-bengali',
+  display: 'swap',
+  preload: false,
+});
+
+/** Bengali serif face for Bangla headlines and article body copy. */
+export const notoSerifBengali = Noto_Serif_Bengali({
+  subsets: ['bengali'],
+  weight: ['400', '600', '700'],
+  variable: '--font-bengali-serif',
   display: 'swap',
   preload: false,
 });
