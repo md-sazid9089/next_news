@@ -1,0 +1,21 @@
+.chart { display: flex; align-items: flex-end; gap: 3px; height: 200px; padding-top: 8px; }
+.col { position: relative; flex: 1; min-width: 2px; height: 100%; display: flex; align-items: flex-end; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; background: var(--a-navy-700); border-radius: 2px 2px 0 0; opacity: 0.9; }
+.barVisitors { position: absolute; left: 25%; right: 25%; bottom: 0; background: var(--a-red); border-radius: 2px 2px 0 0; }
+.col:hover .bar { opacity: 1; background: var(--a-navy-900); }
+.legend { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--a-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dotViews, .dotVisitors { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.dotViews { background: var(--a-navy-700); }
+.dotVisitors { background: var(--a-red); }
+.split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bars li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 52px; align-items: center; gap: 10px; font-size: 13px; }
+.barLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { height: 8px; border-radius: 999px; background: var(--a-surface-2); overflow: hidden; }
+.track span { display: block; height: 100%; background: var(--a-navy-700); border-radius: inherit; }
+.barValue { text-align: right; font-variant-numeric: tabular-nums; color: var(--a-text-2); }
+.mix { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 13px; }
+.mix dt { color: var(--a-text-2); }
+.mix dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }

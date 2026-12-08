@@ -5,6 +5,11 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
+    // The admin previews arbitrary uploads (including blob: URLs), which next/image cannot optimise.
+    files: ['src/admin/**/*.tsx'],
+    rules: { '@next/next/no-img-element': 'off' },
+  },
+  {
     ignores: ['.next/**', '.vercel/**', 'node_modules/**', 'next-env.d.ts', 'test-results/**', 'playwright-report/**', 'references/**'],
   },
 ];
