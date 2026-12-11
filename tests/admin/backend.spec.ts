@@ -33,6 +33,17 @@ async function api<T = unknown>(request: APIRequestContext, method: string, args
 interface Version { headline: string; excerpt: string; body: string; status: string; updatedAt: string; seo: Record<string, unknown> }
 interface Article { id: string; updatedAt: string; versions: Record<string, Version> }
 
+/**
+ * Admin writes invalidate the CDN cache, but Next.js applies `revalidatePath` from a route handler just after the
+ * response is sent, so the very next request can still get the previous copy for well under a second (measured on
+ * Vercel: stale at 0.16 s, fresh at 0.68 s). Public-visibility checks therefore allow a bounded 5 seconds.
+ */
+async function statusOf(page: Page, url: string, expected: number) {
+  // Poll the HTTP status with the reader's own cookies (no rendering), then load the page and require the same status.
+  await expect.poll(async () => (await page.request.get(url)).status(), { timeout: 5_000, intervals: [250, 500, 1_000] }).toBe(expected);
+  expect((await page.goto(url))?.status()).toBe(expected);
+}
+
 function newArticle(id: string, slug: string, headline: string, body: string, bnHeadline?: string): Article {
   const now = new Date().toISOString();
   const version = (h: string): Version => ({
@@ -77,8 +88,7 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
 
     saved = await api<Article>(page.request, 'setVersionStatus', [id, 'en', 'published']);
     expect(saved.versions.en!.status).toBe('published');
-    const res = await pub.goto(url);
-    expect(res?.status()).toBe(200);
+    await statusOf(pub, url, 200);
     await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
     await expect(pub.getByText('Safe paragraph')).toBeVisible();
     expect(await pub.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
@@ -98,8 +108,22 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
     const fresh = await api<Article | null>(page.request, 'getArticle', [id]);
     expect(fresh?.versions.en?.headline).toBe(headline);
 
+    // Bangla publishes independently: Bangla readers get the Bangla story, English readers keep the English one.
+    await api(page.request, 'setVersionStatus', [id, 'bn', 'published']);
+    await expect.poll(async () => { await pub.goto(`/bn${url}`); return pub.getByRole('heading', { level: 1 }).textContent(); }, { timeout: 5_000 }).toContain(bnHeadline);
+    // Visiting /bn stores a Bangla preference, so check English as a reader without one.
+    await reader.clearCookies();
+    await pub.goto(url);
+    await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
+
+    // Unpublishing removes it, and republishing brings it straight back.
     await api(page.request, 'setVersionStatus', [id, 'en', 'draft']);
-    expect((await pub.goto(url))?.status()).toBe(404);
+    await api(page.request, 'setVersionStatus', [id, 'bn', 'draft']);
+    await statusOf(pub, url, 404);
+    await statusOf(pub, `/bn${url}`, 404);
+    await api(page.request, 'setVersionStatus', [id, 'en', 'published']);
+    await statusOf(pub, url, 200);
+    await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
   } finally {
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
     await reader.close();
@@ -164,7 +188,7 @@ test('homepage drafts stay private until the layout is published', async ({ page
     await expect(pub.getByText(headline)).toHaveCount(0);
 
     await api(page.request, 'saveHomepage', [layout, true]);
-    await pub.goto('/');
+    await expect.poll(async () => { await pub.goto('/'); return pub.getByRole('link', { name: headline }).count(); }, { timeout: 5_000, intervals: [250, 500, 1_000] }).toBeGreaterThan(0);
     await expect(pub.getByRole('link', { name: headline }).first()).toBeVisible();
   } finally {
     await api(page.request, 'saveHomepage', [original, true]).catch(() => undefined);

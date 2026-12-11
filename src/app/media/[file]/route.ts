@@ -14,7 +14,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   return new Response(new Uint8Array(Buffer.from(found.content, 'base64')), {
     headers: {
       'Content-Type': found.mime,
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      // Browsers may keep these unique URLs; shared caches (the CDN) must not, so a deleted upload stops being served.
+      'Cache-Control': 'private, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     },
   });
