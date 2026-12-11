@@ -49,3 +49,29 @@
   rewritten into a Windows path.
 - Running Playwright while Docker Desktop is also running exhausted this machine's memory: browser workers failed to
   start with `0xC0000142`.
+
+## 2026-12-11: publish-visibility investigation and production verification
+
+**"Cached 404 after publishing"**
+- This was not a persistent 404. It was measured with timed requests, on both the preview and production:
+  1. Visit a draft URL: 404, which the CDN caches.
+  2. Publish.
+  3. The first request 0.09–0.16 s later still gets the cached copy (`x-vercel-cache: HIT`).
+  4. From 0.65–0.89 s the page is `REVALIDATED` and correct.
+- Unpublish and republish behave the same.
+- **Root cause:** `revalidatePath('/[locale]', 'layout')` in a route handler is applied by Next.js just after the
+  response is sent, and Vercel then propagates the purge. A route handler has no API to await it.
+- **Changes:**
+  - Public-visibility assertions in `backend.spec.ts` now poll for at most 5 seconds instead of one immediate request.
+  - Content assertions are unchanged.
+  - Added regression steps:
+    - Bangla published independently of English
+    - unpublishing both languages
+    - republishing
+- **Production smoke test:**
+  - Admin sign-in passed.
+  - A uniquely named QA story was visited as a draft (404), then published, unpublished and republished. It was
+    public within 0.65 s, removed within 0.89 s, and back within 0.85 s.
+  - It was then deleted, and 0 QA rows remain.
+- **Known limit:** a *scheduled* story has no admin write at its go-live time. If its URL was requested before then,
+  that cached 404 lasts until the 60-second ISR window passes.
