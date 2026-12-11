@@ -133,7 +133,6 @@ test.describe('console', () => {
     await expect(page.getByText('EN · Published')).toBeVisible();
     await expect(page.getByText('BN · Missing')).toBeVisible();
 
-    // The mock service lives in browser memory, so use client-side navigation to keep the new article.
     await openNav(page);
     await page.getByRole('navigation').getByRole('link', { name: 'News & Articles', exact: true }).click();
     await page.getByRole('searchbox', { name: /search/i }).fill(headline);
@@ -167,6 +166,12 @@ test.describe('console', () => {
     await page.getByRole('button', { name: 'Publish layout' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Publish layout' }).click();
     await expect(page.getByText('Homepage layout published.')).toBeVisible();
+
+    // Changes persist in the database, so put the section back and republish.
+    await first.getByRole('switch').click();
+    await page.getByRole('button', { name: 'Publish layout' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Publish layout' }).click();
+    await expect(page.getByText('Homepage layout published.').last()).toBeVisible();
   });
 
   test('language manager keeps publication independent', async ({ page }) => {
@@ -177,6 +182,13 @@ test.describe('console', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
     await expect(page.locator('#col-bn')).toContainText('Published');
     await expect(page.locator('#col-en')).toContainText('Missing');
+
+    // Changes persist in the database: return the Bangla draft to its starting state.
+    const res = await page.request.post(`${ADMIN}/api/content`, {
+      data: { method: 'setVersionStatus', args: ['n7', 'bn', 'draft'] },
+      headers: { origin: new URL(page.url()).origin },
+    });
+    expect(res.status()).toBe(200);
   });
 
   test('error, empty and validation states render', async ({ page }) => {
