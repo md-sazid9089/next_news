@@ -75,3 +75,49 @@
   - It was then deleted, and 0 QA rows remain.
 - **Known limit:** a *scheduled* story has no admin write at its go-live time. If its URL was requested before then,
   that cached 404 lasts until the 60-second ISR window passes.
+
+## 2026-12-11 (later): browser staleness explained; go-live and upload-deletion fixes released
+
+**Browser publishing staleness: root cause**
+- One article URL was traced through 8 access paths with Chromium network events: fresh HTTP, the existing tab,
+  reload, hard reload, a new tab, a new context, client-side navigation and back.
+- Then, 2 s after each write, it was requested with each compression variant.
+- The pattern was the same in all 3 phases (publish, unpublish, republish):
+  1. Request 1 is `REVALIDATED` (fresh).
+  2. Request 2 is `STALE`: Vercel's CDN serves the previous version once while it stores the new page.
+  3. Request 3 onwards is `HIT` (fresh).
+- The test's HTTP poll used up the fresh response, so the browser's next load got the `STALE` copy.
+  - In the unpublish phase, the browser's `If-None-Match` matched the stale entry and received a 304 for the old 200.
+- **Not the cause:** the browser cache, service workers (none), prefetching or the Router Cache.
+- **Not fixable in the app:** `revalidatePath` without a profile already asks for immediate expiry (`{ expire: 0 }`).
+- **Test fix:** `reaches()` loads the page in the browser until it has the expected status. It reads the status when
+  the navigation commits, in the reader's session and in a brand-new one, bounded at 5 s. Content checks still wait for
+  the rendered page.
+
+**Scheduled go-live**
+- `loadFromDatabase` now records the next scheduled go-live.
+- When it falls within the page lifetime (60 s), `getContent` calls `unstable_cache(..., { revalidate: seconds })`,
+  which shortens the cache lifetime of the page being rendered.
+- **Measured on preview:** a 404 cached 18 s before go-live was served `STALE` at +1.8 s and the story at +3.1 s.
+  Before this change it would have lasted until about +42 s.
+- `backend.spec.ts` now visits the URLs early and schedules EN and BN at different times. Go-live checks allow 10 s.
+
+**Uploads**
+- `/_next/image` copies of uploads were cached by Vercel for a year (`public, max-age=31536000`) and kept being served
+  after deletion. Browsers also kept the direct file for a year.
+- Uploads now skip the optimiser (`isUpload` in `src/lib/uploads.ts`).
+- `/media/*` is now sent as `private, no-cache` with `ETag: "<upload id>"`:
+  - while the file exists: a 304, checked with a `count` query;
+  - once it is deleted: a 404 with `no-store`.
+
+**CI**
+- `.github/workflows/e2e.yml` runs the Playwright suite on GitHub's runners for every pull request.
+- It waits for the Vercel status of the head commit and tests that commit's preview, using the branch URL from the
+  Vercel bot's comment.
+- The admin and backend tests need repository secrets; without them they are skipped.
+- First run: 75 passed, 37 skipped, 0 failed.
+
+**Release**
+- PR #3 was merged as `f39218e`; production deployment `b2fvghr3f`.
+- The production browser smoke test passed 15 of 15 checks, and the QA content was removed.
+- The preview admin path was rotated, and the 5 superseded previews that still accepted the old path were removed.
