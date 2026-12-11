@@ -161,36 +161,38 @@ pnpm test                             # Playwright against a running server (BAS
 
 ## Current status
 
-### Done and verified locally
-- Payload and Postgres are connected. The first migration ran, and the demo content was seeded: 102 articles,
-  38 media items, 10 categories, 15 tags, 7 campaigns, plus the homepage layout and settings.
-- The admin panel saves to the database instead of browser memory, so changes survive a reload.
-- The public pages read from the database. New articles are rendered on demand, so they no longer need a rebuild.
-- Media uploads are stored in Postgres. Each file must be under 4 MB, because of Vercel's 4.5 MB request body limit.
-  The file type is checked from its first bytes.
-- Security fixes:
-  - Article HTML is sanitised on the server.
-  - The JSON-LD on article pages escapes `<`.
-  - Login rate limiting and the audit log are stored in the database, so they work across serverless instances.
-- `pnpm typecheck` passes. `pnpm lint` has 0 errors.
+See [docs/PRODUCTION_READINESS_REPORT.md](docs/PRODUCTION_READINESS_REPORT.md) for the release verdict and test
+results. Operational detail is in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md),
+[docs/DATABASE_OPERATIONS.md](docs/DATABASE_OPERATIONS.md) and [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
 
-### Not done yet
-1. **The production build is unconfirmed.** The last run was interrupted while generating static pages (147 of 197).
-2. **Playwright tests have not been rerun.** Some admin tests assumed in-memory data and may need updating.
-3. **Nothing is committed.** The work is on the branch `feature/backend-integration`.
-4. **Nothing is deployed:**
-   - No Postgres database exists for Vercel yet (Neon via the Vercel Marketplace is the likely option).
-   - The production environment variables above still need setting.
-   - The branch then needs merging to `main`, which deploys to production automatically.
-5. The `main` branch does not have the admin panel yet; it is only on the feature branches.
+### Done
+- Payload and Postgres are connected through the Local API only, with no Payload HTTP routes or admin UI.
+  - The admin panel saves to the database, so changes survive reloads and redeploys.
+  - The public pages read published versions from the database, with a 60-second ISR window plus on-demand
+    revalidation after each admin write.
+- **Neon:**
+  - The project has separate `production` and `preview` branches, with different credentials.
+  - The previously exposed password has been rotated on both branches.
+  - A restore branch was taken before the release.
+- **Vercel:**
+  - Production and Preview environment variables are set separately.
+  - The build (`pnpm vercel-build`) runs migrations against the direct URL, seeds only an empty database, and fails
+    a production build that has no database.
+- **Hardening:**
+  - Server-side HTML sanitising
+  - Stale-save conflicts (409)
+  - Advisory-locked writes
+  - Atomic sign-in lockout
+  - Upload signature checks
+  - TLS `verify-full`
+  - Dependency fixes
 
-### Known limitations and open questions
+### Known limitations
 - The Analytics screen shows generated sample numbers.
 - The Bangla article bodies in the demo content are templated, not translated story by story.
 - Admin sign-in uses two shared keys, with no individual user accounts, MFA or server-side session revocation.
-- Storing media in Postgres is fine for a demo. Object storage such as Vercel Blob or S3 would be better at scale.
-- The generic `records` JSON table was chosen to match the existing admin types quickly. Normalised Payload
-  collections would allow proper querying and indexing later.
-- Each admin write loads the full record set, which works at about 100 articles but won't scale far.
-- Running the CLI needs `"type": "module"` in `package.json`; the Payload CLI failed on Node 26 without it.
-- `research/` holds the earlier audits and reports, and `docs/BACKEND_PROGRESS.md` is the backend work log.
+- Media is stored in Postgres, with a 4 MB limit per file. Object storage would be better at scale.
+- Content is stored as JSON in a generic `records` table, and each admin write loads the full record set. This suits
+  hundreds of articles, not tens of thousands.
+- The Payload CLI needs `"type": "module"` in `package.json` on Node 26.
+- The site is an educational demo and stays `noindex`.
