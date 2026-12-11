@@ -8,6 +8,12 @@ import { localizeDigits } from '@/i18n/format';
 
 export const EDITION_DATE = new Date('2026-12-04T12:00:00+06:00');
 
+/** Set at build time when a database is configured (see next.config.ts). */
+const LIVE = process.env.NEXT_PUBLIC_LIVE_EDITION === '1';
+
+/** The real time on a live newsroom; the pinned edition for the static demo. */
+const editionNow = () => (LIVE ? new Date() : EDITION_DATE);
+
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -73,7 +79,7 @@ export function formatDate(iso: string, locale: Locale = 'en'): string {
 }
 
 /** "Friday, December 4, 2026" */
-export function formatLongDate(date: Date = EDITION_DATE, locale: Locale = 'en'): string {
+export function formatLongDate(date: Date = editionNow(), locale: Locale = 'en'): string {
   const d = toDhaka(date);
   if (locale === 'bn') return localizeDigits(`${DAYS_BN[d.weekday]}, ${d.day} ${MONTHS_BN[d.month]} ${d.year}`, locale);
   return `${DAYS[d.weekday]}, ${MONTHS[d.month]} ${d.day}, ${d.year}`;
@@ -95,7 +101,7 @@ export function formatDateTime(iso: string, locale: Locale = 'en'): string {
  * published within the last day, falling back to a calendar date.
  */
 export function formatRelative(iso: string, locale: Locale = 'en'): string {
-  const diff = EDITION_DATE.getTime() - new Date(iso).getTime();
+  const diff = editionNow().getTime() - new Date(iso).getTime();
   const minutes = Math.max(1, Math.round(diff / 60_000));
   const hours = Math.floor(minutes / 60);
   if (locale === 'bn') {
@@ -109,5 +115,5 @@ export function formatRelative(iso: string, locale: Locale = 'en'): string {
 }
 
 export function isSameEditionDay(iso: string): boolean {
-  return EDITION_DATE.getTime() - new Date(iso).getTime() < 24 * 60 * 60 * 1000;
+  return editionNow().getTime() - new Date(iso).getTime() < 24 * 60 * 60 * 1000;
 }

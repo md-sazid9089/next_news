@@ -3,7 +3,8 @@ import { OverlayNewsCard } from '@/components/news/OverlayNewsCard';
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
 import { HorizontalNewsCard } from '@/components/news/HorizontalNewsCard';
 import { VideoNewsCard } from '@/components/news/VideoNewsCard';
-import { articleHref, getByCategory, sectionLabel } from '@/lib/articles';
+import { articleHref, sectionLabel } from '@/lib/articles';
+import { getContent } from '@/lib/content';
 import { formatRelative } from '@/lib/edition';
 import type { Article } from '@/types/article';
 import type { Category } from '@/types/category';
@@ -49,9 +50,10 @@ function CardRow({ articles }: { articles: Article[] }) {
 }
 
 /** Section landing page: lead pair, a five-card row and one block per subcategory. */
-export function CategoryPage({ category, subcategory, locale = 'en' }: { category: Category; subcategory?: string; locale?: Locale }) {
+export async function CategoryPage({ category, subcategory, locale = 'en' }: { category: Category; subcategory?: string; locale?: Locale }) {
   const sub = category.subcategories.find((s) => s.slug === subcategory);
-  const list = getByCategory(category.slug, subcategory, locale);
+  const content = await getContent(locale);
+  const list = content.byCategory(category.slug, subcategory);
   const isMultimedia = category.slug === 'next-multimedia';
 
   return (
@@ -84,7 +86,7 @@ export function CategoryPage({ category, subcategory, locale = 'en' }: { categor
                   </div>
                 )
               : category.subcategories.map((s) => {
-                  const items = getByCategory(category.slug, s.slug, locale);
+                  const items = content.byCategory(category.slug, s.slug);
                   if (items.length === 0) return null;
                   return (
                     <section key={s.slug} className={styles.subBlock}>

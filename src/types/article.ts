@@ -38,6 +38,8 @@ export interface Article {
   updatedAt?: string;
   type: ArticleType;
   body: string[];
+  /** Sanitised rich text from the newsroom; takes precedence over `body`. */
+  bodyHtml?: string;
   featured?: boolean;
   relatedIds: string[];
   region?: Region;

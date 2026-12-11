@@ -12,7 +12,7 @@ export { localizeStaticPage } from './static';
 export { localizeImage } from './photos';
 export { divisionLabel, districtLabel, localizeRegion } from './regions';
 
-const prefixBn: Record<string, string> = {
+export const prefixBn: Record<string, string> = {
   Interview: 'সাক্ষাৎকার',
   Analysis: 'বিশ্লেষণ',
   'Part II': 'অংশ II',
@@ -30,7 +30,7 @@ const prefixBn: Record<string, string> = {
   'Accessibility Day': 'অ্যাক্সেসিবিলিটি দিবস',
 };
 
-function banglaSectionLabel(article: Article): string {
+export function banglaSectionLabel(article: Article): string {
   const category = localizedCategories('bn').find((c) => c.slug === article.category);
   if (!category) return article.category;
   if (article.subcategory) {

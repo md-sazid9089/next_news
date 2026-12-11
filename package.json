@@ -2,7 +2,12 @@
   "name": "the-next-news",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "The Next News — an unofficial educational news frontend demonstration. Not affiliated with The Daily Star.",
+  "engines": {
+    "node": ">=26.13.1 <27",
+    "pnpm": "10.34.3"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,13 +15,22 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
-    "test:visual": "node tests/visual/capture.mjs"
+    "test:visual": "node tests/visual/capture.mjs",
+    "db:migrate": "payload migrate",
+    "db:setup": "payload migrate && payload run scripts/seed.ts",
+    "vercel-build": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
+    "@payloadcms/db-postgres": "3.95.0",
+    "@payloadcms/next": "3.95.0",
+    "@vercel/functions": "^3.13.0",
+    "graphql": "^16.15.0",
     "lucide-react": "^0.460.0",
     "next": "^16.2.0",
+    "payload": "3.95.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
@@ -28,5 +42,10 @@
     "eslint-config-next": "^16.2.0",
     "typescript": "^5.7.0"
   },
-  "packageManager": "pnpm@10.34.3"
+  "packageManager": "pnpm@10.34.3",
+  "pnpm": {
+    "overrides": {
+      "dompurify": "^3.5.0"
+    }
+  }
 }

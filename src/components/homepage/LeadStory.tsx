@@ -6,11 +6,11 @@ import { NewsCarousel } from './NewsCarousel';
 import styles from './MainNewsGrid.module.css';
 
 /** Column 2: lead story with the secondary carousel beneath it. */
-export function LeadStory({ lead, carousel, locale = 'en' }: { lead: Article; carousel: Article[]; locale?: Locale }) {
+export function LeadStory({ lead, carousel, locale = 'en' }: { lead?: Article; carousel: Article[]; locale?: Locale }) {
   return (
     <section className={styles.leadCol} aria-label={t(locale, 'leadStory')}>
-      <LeadNewsCard article={lead} />
-      <NewsCarousel articles={carousel} />
+      {lead && <LeadNewsCard article={lead} />}
+      {carousel.length > 0 && <NewsCarousel articles={carousel} />}
     </section>
   );
 }

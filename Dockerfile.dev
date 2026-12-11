@@ -1,0 +1,5 @@
+FROM node:26.13.1-bookworm-slim
+RUN npm install --global pnpm@10.34.3 && pnpm config set store-dir /workspace/.pnpm-store
+WORKDIR /workspace
+EXPOSE 3000
+CMD ["sh", "-c", "pnpm install --frozen-lockfile && pnpm dev --hostname 0.0.0.0"]

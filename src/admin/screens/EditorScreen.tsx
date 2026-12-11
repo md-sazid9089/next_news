@@ -1,0 +1,505 @@
+'use client';
+
+import { CalendarClock, Eye, ImagePlus, Languages, Monitor, Plus, Save, Send, Smartphone, Trash2, Undo2, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { brand } from '@/config/brand';
+import { useId, useMemo, useState } from 'react';
+import { ArticlePreview } from '../components/editor/ArticlePreview';
+import { MediaPicker } from '../components/editor/MediaPicker';
+import { RichTextEditor } from '../components/editor/RichTextEditor';
+import ed from '../components/editor/editor.module.css';
+import { useAdmin, useUnsavedChanges } from '../components/shell/AdminContext';
+import { AdminLink } from '../components/shell/AdminLink';
+import {
+  Badge, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, Notice, PageHeader, Select, StatusBadge, Tabs, TextArea, TextInput, statusLabel, ui, useToast,
+} from '../components/ui';
+import { adminService, blankArticle, blankVersion } from '../data/service';
+import { useAsync } from '../hooks/useAsync';
+import { LANGS, LANG_LABEL, type AdminArticle, type AdminCategory, type AdminTag, type ArticleStatus, type ArticleVersion, type Lang } from '../types';
+import { attentionIssues, formatDateTime, fromDhakaInput, sanitizeHtml, slugify, stripHtml, toDhakaInput } from '../utils';
+import { authorName } from './lookups';
+import s from './screens.module.css';
+
+const TYPES: AdminArticle['type'][] = ['news', 'analysis', 'opinion', 'interview', 'feature', 'video', 'gallery'];
+const LIMITS = { headline: 120, excerpt: 240, metaTitle: 60, metaDescription: 160 };
+
+type Errors = Partial<Record<`${Lang}.${'headline' | 'excerpt' | 'body' | 'slug' | 'metaDescription' | 'scheduledFor'}` | 'category' | 'imageAlt', string>>;
+
+interface EditorData {
+  article: AdminArticle;
+  categories: AdminCategory[];
+  tags: AdminTag[];
+  authors: { id: string; name: string }[];
+}
+
+function validate(article: AdminArticle, lang: Lang, forPublish: boolean): Errors {
+  const errors: Errors = {};
+  const v = article.versions[lang];
+  if (!v) return errors;
+  if (!v.headline.trim()) errors[`${lang}.headline`] = 'Headline is required.';
+  else if (v.headline.length > LIMITS.headline) errors[`${lang}.headline`] = `Keep headlines under ${LIMITS.headline} characters.`;
+  if (v.excerpt.length > LIMITS.excerpt) errors[`${lang}.excerpt`] = `Keep the excerpt under ${LIMITS.excerpt} characters.`;
+  if (v.seo.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v.seo.slug)) errors[`${lang}.slug`] = 'Use lowercase letters, numbers and hyphens only.';
+  if (forPublish) {
+    if (!v.excerpt.trim()) errors[`${lang}.excerpt`] = 'An excerpt is required before publishing.';
+    if (!stripHtml(v.body)) errors[`${lang}.body`] = 'Body text is required before publishing.';
+    if (!v.seo.metaDescription.trim()) errors[`${lang}.metaDescription`] = 'Add a meta description before publishing.';
+    if (!article.category) errors.category = 'Choose a category.';
+    if (article.image?.src && !article.image.alt.trim()) errors.imageAlt = 'Alt text is required for the featured image.';
+  }
+  return errors;
+}
+
+export function EditorScreen({ id, initialLang = 'en' }: { id?: string; initialLang?: Lang }) {
+  const { href } = useAdmin();
+  const loader = useAsync<EditorData | null>(async () => {
+    const [article, categories, tags, authors] = await Promise.all([
+      id ? adminService.getArticle(id) : Promise.resolve(blankArticle(initialLang)),
+      adminService.listCategories(),
+      adminService.listTags(),
+      adminService.listAuthors(),
+    ]);
+    return article ? { article, categories, tags, authors } : null;
+  }, [id]);
+
+  if (loader.error) return <Card><ErrorState error={loader.error} onRetry={loader.reload} title="The article could not load" /></Card>;
+  if (loader.loading || loader.data === undefined) return <Card><LoadingRows rows={8} label="Loading editor" /></Card>;
+  if (loader.data === null) {
+    return (
+      <Card>
+        <EmptyState title="Article not found" text="It may have been deleted. Check the article list for the latest version." action={<ButtonLink href={href('/articles')} variant="primary">Back to articles</ButtonLink>} />
+      </Card>
+    );
+  }
+  return <Editor key={loader.data.article.id} data={loader.data} isNew={!id} initialLang={id ? (loader.data.article.versions.en ? 'en' : 'bn') : initialLang} />;
+}
+
+function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean; initialLang: Lang }) {
+  const { href, navigate } = useAdmin();
+  const router = useRouter();
+  const toast = useToast();
+  const uid = useId();
+  const [saved, setSaved] = useState(data.article);
+  const [draft, setDraft] = useState(data.article);
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const [errors, setErrors] = useState<Errors>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Lang | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [picker, setPicker] = useState(false);
+  const [publishLang, setPublishLang] = useState<Lang | null>(null);
+  const [scheduleLang, setScheduleLang] = useState<Lang | null>(null);
+  const [scheduleAt, setScheduleAt] = useState('');
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [removeLang, setRemoveLang] = useState<Lang | null>(null);
+  const [tagInput, setTagInput] = useState('');
+  const [isSaved, setIsSaved] = useState(!isNew);
+
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
+  useUnsavedChanges('article-editor', dirty);
+
+  const category = data.categories.find((c) => c.slug === draft.category);
+  const issues = attentionIssues(draft);
+  const v = draft.versions[lang];
+
+  const update = (patch: Partial<AdminArticle>) => setDraft((d) => ({ ...d, ...patch }));
+  const updateVersion = (l: Lang, patch: Partial<ArticleVersion>) => setDraft((d) => ({ ...d, versions: { ...d.versions, [l]: { ...d.versions[l]!, ...patch } } }));
+  const updateSeo = (l: Lang, patch: Partial<ArticleVersion['seo']>) => setDraft((d) => ({ ...d, versions: { ...d.versions, [l]: { ...d.versions[l]!, seo: { ...d.versions[l]!.seo, ...patch } } } }));
+  const clearError = (key: keyof Errors) => errors[key] && setErrors((e) => ({ ...e, [key]: undefined }));
+
+  const prepared = (article: AdminArticle): AdminArticle => {
+    const versions = { ...article.versions };
+    for (const l of LANGS) {
+      const ver = versions[l];
+      if (!ver) continue;
+      const slug = ver.seo.slug || slugify(article.versions.en?.headline || ver.headline) || article.id;
+      const path = `/${article.category}${article.subcategory ? `/${article.subcategory}` : ''}/news/${slug}`;
+      versions[l] = {
+        ...ver,
+        headline: ver.headline.trim(),
+        excerpt: ver.excerpt.trim(),
+        body: sanitizeHtml(ver.body),
+        seo: { ...ver.seo, slug, canonicalUrl: ver.seo.canonicalUrl || `${brand.siteUrl}${l === 'bn' ? '/bn' : ''}${path}` },
+      };
+    }
+    return { ...article, versions };
+  };
+
+  const persist = async (note: string): Promise<AdminArticle | null> => {
+    const all = LANGS.reduce<Errors>((acc, l) => ({ ...acc, ...validate(draft, l, false) }), {});
+    if (Object.values(all).some(Boolean)) {
+      setErrors(all);
+      const first = LANGS.find((l) => Object.keys(all).some((k) => k.startsWith(`${l}.`)));
+      if (first) setLang(first);
+      toast('Fix the highlighted fields before saving.', 'error');
+      return null;
+    }
+    const result = await adminService.saveArticle(prepared(draft), note);
+    setSaved(result);
+    setDraft(result);
+    setIsSaved(true);
+    if (isNew) router.replace(href(`/articles/${result.id}`));
+    return result;
+  };
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(label);
+    try {
+      await fn();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'The action failed. Try again.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveDraft = () => run('save', async () => {
+    if (await persist('Content saved')) toast('Changes saved.');
+  });
+
+  const changeStatus = (l: Lang, status: ArticleStatus, scheduledFor?: string) => run(`${status}-${l}`, async () => {
+    if (status === 'published' || status === 'scheduled' || status === 'ready') {
+      const e = validate(draft, l, true);
+      if (Object.values(e).some(Boolean)) {
+        setErrors(e);
+        setLang(l);
+        toast(`The ${LANG_LABEL[l]} version is not ready: ${Object.values(e).filter(Boolean)[0]}`, 'error');
+        return;
+      }
+    }
+    const savedArticle = dirty || !isSaved ? await persist('Content saved') : saved;
+    if (!savedArticle) return;
+    const result = await adminService.setVersionStatus(savedArticle.id, l, status, scheduledFor);
+    setSaved(result);
+    setDraft(result);
+    const name = l === 'bn' ? 'Bangla' : 'English';
+    toast(status === 'published' ? `${name} version published.` : status === 'scheduled' ? `${name} version scheduled for ${formatDateTime(scheduledFor)}.` : status === 'ready' ? `${name} version marked ready.` : `${name} version moved to draft.`);
+  });
+
+  const addTag = (slug: string) => {
+    if (!slug || draft.tags.includes(slug)) return;
+    update({ tags: [...draft.tags, slug] });
+    setTagInput('');
+  };
+
+  const addLanguage = (l: Lang) => {
+    setDraft((d) => ({ ...d, versions: { ...d.versions, [l]: blankVersion() } }));
+    setLang(l);
+  };
+
+  const submitSchedule = () => {
+    const iso = fromDhakaInput(scheduleAt);
+    if (!iso || new Date(iso).getTime() <= Date.now() + 60_000) {
+      setScheduleError('Choose a time at least one minute in the future (Asia/Dhaka).');
+      return;
+    }
+    const l = scheduleLang!;
+    setScheduleLang(null);
+    void changeStatus(l, 'scheduled', iso);
+  };
+
+  const bodyLabelId = `${uid}-body-label`;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={isNew && !isSaved ? 'New article' : `Article ${draft.id}`}
+        title={draft.versions.en?.headline || draft.versions.bn?.headline || 'Untitled article'}
+        description={
+          <span className={s.inlineActions}>
+            {LANGS.map((l) => <StatusBadge key={l} prefix={l.toUpperCase()} status={draft.versions[l]?.status ?? 'missing'} />)}
+            {dirty ? <Badge tone="amber" plain>Unsaved changes</Badge> : isSaved ? <span className={s.small}>All changes saved</span> : null}
+          </span>
+        }
+        actions={
+          <>
+            <Button onClick={() => navigate(href('/articles'))} variant="ghost">Back to list</Button>
+            {dirty && isSaved && <Button icon={<Undo2 size={15} aria-hidden />} onClick={() => { setDraft(saved); setErrors({}); }}>Discard changes</Button>}
+            <Button icon={<Eye size={15} aria-hidden />} onClick={() => setPreview(lang)} disabled={!v}>Preview</Button>
+            <Button variant="primary" icon={<Save size={15} aria-hidden />} onClick={saveDraft} busy={busy === 'save'} disabled={(!dirty && isSaved) || busy !== null}>
+              {isSaved ? 'Save changes' : 'Save draft'}
+            </Button>
+          </>
+        }
+      />
+
+      <div className={ed.layout}>
+        <div className={s.stack}>
+          {issues.length > 0 && (
+            <Notice tone="warning">
+              <strong>Before publishing:</strong> {issues.map((i) => i.label).join(' · ')}
+            </Notice>
+          )}
+          <Card flush>
+            <div className={ed.langHeader}>
+              <Tabs
+                idPrefix={`${uid}-lang`}
+                label="Language version"
+                value={lang}
+                onChange={setLang}
+                items={LANGS.map((l) => ({ id: l, label: <span lang={l}>{LANG_LABEL[l]}{!draft.versions[l] && ' (missing)'}</span> }))}
+              />
+              {v && Object.keys(draft.versions).length > 1 && (
+                <Button size="sm" variant="ghost" icon={<Trash2 size={14} aria-hidden />} onClick={() => setRemoveLang(lang)}>Remove {LANG_LABEL[lang]}</Button>
+              )}
+            </div>
+            <div id={`${uid}-lang-panel`} role="tabpanel" aria-labelledby={`${uid}-lang-tab-${lang}`}>
+              {!v ? (
+                <div className={ed.missingLang}>
+                  <p>This article has no {lang === 'bn' ? 'Bangla' : 'English'} version. Each language is written and published separately.</p>
+                  <div className={s.inlineActions}>
+                    <Button variant="primary" icon={<Plus size={15} aria-hidden />} onClick={() => addLanguage(lang)}>Add {LANG_LABEL[lang]} version</Button>
+                    {!isNew && <ButtonLink href={href(`/languages?article=${draft.id}`)} icon={<Languages size={15} aria-hidden />}>Open side-by-side</ButtonLink>}
+                  </div>
+                </div>
+              ) : (
+                <div className={ed.fields}>
+                  <Field label="Headline" required error={errors[`${lang}.headline`]} counter={{ value: v.headline.length, max: LIMITS.headline }}>
+                    {(p) => <TextArea {...p} lang={lang} className={ed.headlineInput} rows={2} value={v.headline} placeholder={lang === 'bn' ? 'শিরোনাম লিখুন' : 'Write a clear, specific headline'} onChange={(e) => { updateVersion(lang, { headline: e.target.value.replace(/\n/g, ' ') }); clearError(`${lang}.headline`); }} />}
+                  </Field>
+                  <Field label="Excerpt" hint="Shown on cards, in search results and social previews." error={errors[`${lang}.excerpt`]} counter={{ value: v.excerpt.length, max: LIMITS.excerpt }}>
+                    {(p) => <TextArea {...p} lang={lang} rows={3} value={v.excerpt} onChange={(e) => { updateVersion(lang, { excerpt: e.target.value }); clearError(`${lang}.excerpt`); }} />}
+                  </Field>
+                  <div className={ui.field}>
+                    <span className={ui.label} id={bodyLabelId}>Body</span>
+                    <RichTextEditor value={v.body} lang={lang} labelId={bodyLabelId} invalid={!!errors[`${lang}.body`]} placeholder={lang === 'bn' ? 'প্রতিবেদন লিখুন…' : 'Write the story…'} onChange={(html) => { updateVersion(lang, { body: html }); clearError(`${lang}.body`); }} />
+                    {errors[`${lang}.body`] && <span className={ui.error} role="alert">{errors[`${lang}.body`]}</span>}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {v && (
+            <Card title={`SEO · ${LANG_LABEL[lang]}`} subtitle="Search and social metadata for this language version" id="article-seo">
+              <div className={ui.formGrid}>
+                <Field label="Meta title" counter={{ value: (v.seo.metaTitle || v.headline).length, max: LIMITS.metaTitle }} hint="Defaults to the headline.">
+                  {(p) => <TextInput {...p} lang={lang} value={v.seo.metaTitle} placeholder={v.headline} onChange={(e) => updateSeo(lang, { metaTitle: e.target.value })} />}
+                </Field>
+                <Field label="URL slug" error={errors[`${lang}.slug`]} hint="Generated from the English headline if empty.">
+                  {(p) => <TextInput {...p} value={v.seo.slug} placeholder={slugify(draft.versions.en?.headline || v.headline)} onChange={(e) => { updateSeo(lang, { slug: e.target.value }); clearError(`${lang}.slug`); }} />}
+                </Field>
+                <Field label="Meta description" className={ui.full} error={errors[`${lang}.metaDescription`]} counter={{ value: v.seo.metaDescription.length, max: LIMITS.metaDescription }}>
+                  {(p) => <TextArea {...p} lang={lang} rows={2} value={v.seo.metaDescription} onChange={(e) => { updateSeo(lang, { metaDescription: e.target.value }); clearError(`${lang}.metaDescription`); }} />}
+                </Field>
+                <Field label="Canonical URL" className={ui.full} hint="Leave empty to use the article’s own URL.">
+                  {(p) => <TextInput {...p} type="url" value={v.seo.canonicalUrl} onChange={(e) => updateSeo(lang, { canonicalUrl: e.target.value })} />}
+                </Field>
+                <Field label="Social title">
+                  {(p) => <TextInput {...p} lang={lang} value={v.seo.ogTitle} placeholder={v.headline} onChange={(e) => updateSeo(lang, { ogTitle: e.target.value })} />}
+                </Field>
+                <Field label="Social description">
+                  {(p) => <TextInput {...p} lang={lang} value={v.seo.ogDescription} placeholder={v.excerpt} onChange={(e) => updateSeo(lang, { ogDescription: e.target.value })} />}
+                </Field>
+                <div className={ui.full}>
+                  <Checkbox label="Hide this version from search engines (noindex)" checked={v.seo.noIndex} onChange={(e) => updateSeo(lang, { noIndex: e.target.checked })} />
+                </div>
+                <div className={`${ed.serp} ${ui.full}`} aria-label="Search result preview" lang={lang}>
+                  <div className={ed.serpUrl}>thenextnews · {lang === 'bn' ? 'bn › ' : ''}{draft.category} › {v.seo.slug || slugify(draft.versions.en?.headline || v.headline) || '…'}</div>
+                  <p className={ed.serpTitle}>{(v.seo.metaTitle || v.headline || 'Headline').slice(0, 70)} | The Next News</p>
+                  <p className={ed.serpDesc}>{(v.seo.metaDescription || v.excerpt || 'Meta description').slice(0, 170)}</p>
+                </div>
+              </div>
+            </Card>
+          )}
+        </div>
+
+        <aside className={ed.side} aria-label="Article settings">
+          <Card title="Publishing" subtitle="Each language is published independently." id="publishing">
+            {LANGS.map((l) => {
+              const ver = draft.versions[l];
+              return (
+                <div key={l} className={ed.pubLang}>
+                  <div className={ed.pubHead}>
+                    <strong lang={l}>{LANG_LABEL[l]}</strong>
+                    <StatusBadge status={ver?.status ?? 'missing'} />
+                  </div>
+                  {!ver ? (
+                    <Button size="sm" icon={<Plus size={14} aria-hidden />} onClick={() => addLanguage(l)}>Add version</Button>
+                  ) : (
+                    <>
+                      <p className={ed.pubMeta}>
+                        {ver.status === 'published' ? `Live since ${formatDateTime(ver.publishedAt)}` : ver.status === 'scheduled' ? `Goes live ${formatDateTime(ver.scheduledFor)}` : `Last edited ${formatDateTime(ver.updatedAt)}`}
+                      </p>
+                      <div className={ed.pubButtons}>
+                        {ver.status !== 'published' && <Button size="sm" variant="success" icon={<Send size={14} aria-hidden />} busy={busy === `published-${l}`} disabled={busy !== null} onClick={() => setPublishLang(l)}>Publish</Button>}
+                        {ver.status !== 'published' && <Button size="sm" icon={<CalendarClock size={14} aria-hidden />} disabled={busy !== null} onClick={() => { setScheduleLang(l); setScheduleError(null); setScheduleAt(toDhakaInput(ver.scheduledFor ?? new Date(Date.now() + 3_600_000).toISOString())); }}>{ver.status === 'scheduled' ? 'Reschedule' : 'Schedule'}</Button>}
+                        {ver.status === 'draft' && <Button size="sm" variant="ghost" busy={busy === `ready-${l}`} disabled={busy !== null} onClick={() => changeStatus(l, 'ready')}>Mark ready</Button>}
+                        {ver.status !== 'draft' && <Button size="sm" variant="ghost" busy={busy === `draft-${l}`} disabled={busy !== null} onClick={() => changeStatus(l, 'draft')}>{ver.status === 'published' ? 'Unpublish' : 'Back to draft'}</Button>}
+                        <Button size="sm" variant="ghost" icon={<Eye size={14} aria-hidden />} onClick={() => setPreview(l)}>Preview</Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </Card>
+
+          <Card title="Featured image" id="featured-image">
+            <div className={ed.imageBox}>
+              {draft.image?.src ? <img src={draft.image.src} alt={draft.image.alt} className={ed.imagePreview} /> : (
+                <div className={ed.imageEmpty}><ImagePlus size={22} aria-hidden /> No featured image</div>
+              )}
+              <div className={s.inlineActions}>
+                <Button size="sm" icon={<ImagePlus size={14} aria-hidden />} onClick={() => setPicker(true)}>{draft.image?.src ? 'Replace' : 'Choose image'}</Button>
+                {draft.image?.src && <Button size="sm" variant="ghost" icon={<X size={14} aria-hidden />} onClick={() => update({ image: null })}>Remove</Button>}
+              </div>
+              {draft.image?.src && (
+                <>
+                  <Field label="Alt text" required error={errors.imageAlt} hint="Describe the image for screen-reader users.">
+                    {(p) => <TextInput {...p} value={draft.image!.alt} onChange={(e) => { update({ image: { ...draft.image!, alt: e.target.value } }); clearError('imageAlt'); }} />}
+                  </Field>
+                  <Field label="Caption">
+                    {(p) => <TextArea {...p} rows={2} value={draft.image!.caption} onChange={(e) => update({ image: { ...draft.image!, caption: e.target.value } })} />}
+                  </Field>
+                  <Field label="Credit">
+                    {(p) => <TextInput {...p} value={draft.image!.credit} placeholder="Photographer / agency" onChange={(e) => update({ image: { ...draft.image!, credit: e.target.value } })} />}
+                  </Field>
+                </>
+              )}
+            </div>
+          </Card>
+
+          <Card title="Classification" id="classification">
+            <div className={s.stack} style={{ gap: 14 }}>
+              <Field label="Category" required error={errors.category}>
+                {(p) => (
+                  <Select {...p} value={draft.category} onChange={(e) => { update({ category: e.target.value, subcategory: undefined }); clearError('category'); }}>
+                    {data.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Subcategory">
+                {(p) => (
+                  <Select {...p} value={draft.subcategory ?? ''} onChange={(e) => update({ subcategory: e.target.value || undefined })} disabled={!category?.subcategories.length}>
+                    <option value="">None</option>
+                    {category?.subcategories.map((sc) => <option key={sc.slug} value={sc.slug}>{sc.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Story type">
+                {(p) => (
+                  <Select {...p} value={draft.type} onChange={(e) => update({ type: e.target.value as AdminArticle['type'] })}>
+                    {TYPES.map((t) => <option key={t} value={t}>{t[0]!.toUpperCase() + t.slice(1)}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Headline prefix" hint="Red label such as “Analysis” or “Interview”.">
+                {(p) => <TextInput {...p} value={draft.prefix ?? ''} onChange={(e) => update({ prefix: e.target.value || undefined })} />}
+              </Field>
+              <Field label="Author">
+                {(p) => (
+                  <Select {...p} value={draft.authorId} onChange={(e) => update({ authorId: e.target.value })}>
+                    {data.authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Tags">
+                {(p) => (
+                  <Select {...p} value={tagInput} onChange={(e) => addTag(e.target.value)}>
+                    <option value="">Add a tag…</option>
+                    {data.tags.filter((t) => !draft.tags.includes(t.slug)).map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              {draft.tags.length > 0 ? (
+                <div className={ed.tagList}>
+                  {draft.tags.map((slug) => (
+                    <span key={slug} className={ed.tagChip}>
+                      {data.tags.find((t) => t.slug === slug)?.name ?? slug}
+                      <button type="button" onClick={() => update({ tags: draft.tags.filter((t) => t !== slug) })} aria-label={`Remove tag ${slug}`}><X size={12} aria-hidden /></button>
+                    </span>
+                  ))}
+                </div>
+              ) : <span className={s.small + ' ' + s.muted}>No tags yet.</span>}
+            </div>
+          </Card>
+
+          {isSaved && (
+            <Card title="Record" id="record">
+              <dl className={ed.infoList}>
+                <dt>ID</dt><dd>{draft.id}</dd>
+                <dt>Source</dt><dd>{draft.origin === 'site' ? 'Live demo site' : 'Newsroom'}</dd>
+                <dt>Created</dt><dd>{formatDateTime(draft.createdAt)}</dd>
+                <dt>Updated</dt><dd>{formatDateTime(saved.updatedAt)}</dd>
+                <dt>Full preview</dt><dd><AdminLink to={`/articles/${draft.id}/preview`}>Open preview page</AdminLink></dd>
+              </dl>
+            </Card>
+          )}
+        </aside>
+      </div>
+
+      <MediaPicker
+        open={picker}
+        onClose={() => setPicker(false)}
+        onPick={(m) => {
+          update({ image: { mediaId: m.id, src: m.src, alt: m.alt, caption: m.caption, credit: m.credit } });
+          clearError('imageAlt');
+          setPicker(false);
+        }}
+      />
+
+      <Modal
+        open={preview !== null}
+        onClose={() => setPreview(null)}
+        title={`Preview · ${preview ? LANG_LABEL[preview] : ''}${dirty ? ' (unsaved draft)' : ''}`}
+        wide
+      >
+        <div className={ed.previewBar}>
+          <Tabs idPrefix={`${uid}-pl`} label="Preview language" value={preview ?? 'en'} onChange={(l) => setPreview(l)} items={LANGS.map((l) => ({ id: l, label: LANG_LABEL[l] }))} />
+          <div className={s.inlineActions}>
+            <Button size="sm" variant={previewDevice === 'desktop' ? 'primary' : 'secondary'} icon={<Monitor size={14} aria-hidden />} onClick={() => setPreviewDevice('desktop')} aria-pressed={previewDevice === 'desktop'}>Desktop</Button>
+            <Button size="sm" variant={previewDevice === 'mobile' ? 'primary' : 'secondary'} icon={<Smartphone size={14} aria-hidden />} onClick={() => setPreviewDevice('mobile')} aria-pressed={previewDevice === 'mobile'}>Mobile</Button>
+          </div>
+        </div>
+        <div className={`${ed.previewFrame} ${previewDevice === 'mobile' ? ed.previewFrameMobile : ''}`}>
+          {preview && <ArticlePreview article={prepared(draft)} lang={preview} categoryLabel={preview === 'bn' ? category?.nameBn ?? draft.category : category?.name ?? draft.category} author={authorName(draft.authorId)} />}
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={publishLang !== null}
+        title={`Publish the ${publishLang ? LANG_LABEL[publishLang] : ''} version?`}
+        tone="success"
+        confirmLabel="Publish now"
+        message={publishLang && (
+          <>
+            <p style={{ marginTop: 0 }}>It will go live immediately{dirty ? ' and your unsaved changes will be saved first' : ''}.</p>
+            {LANGS.filter((l) => l !== publishLang).map((other) => (
+              <p key={other} style={{ marginBottom: 0 }}>
+                The {LANG_LABEL[other]} version {draft.versions[other] ? `stays ${statusLabel(draft.versions[other]!.status).toLowerCase()}` : 'does not exist yet'} — it is not published automatically.
+              </p>
+            ))}
+          </>
+        )}
+        onCancel={() => setPublishLang(null)}
+        onConfirm={() => { const l = publishLang!; setPublishLang(null); void changeStatus(l, 'published'); }}
+      />
+
+      <Modal
+        open={scheduleLang !== null}
+        onClose={() => setScheduleLang(null)}
+        title={`Schedule the ${scheduleLang ? LANG_LABEL[scheduleLang] : ''} version`}
+        footer={<><Button onClick={() => setScheduleLang(null)}>Cancel</Button><Button variant="primary" icon={<CalendarClock size={15} aria-hidden />} onClick={submitSchedule}>Schedule</Button></>}
+      >
+        <Field label="Publish at (Asia/Dhaka)" required error={scheduleError}>
+          {(p) => <TextInput {...p} type="datetime-local" value={scheduleAt} onChange={(e) => { setScheduleAt(e.target.value); setScheduleError(null); }} data-autofocus />}
+        </Field>
+      </Modal>
+
+      <ConfirmDialog
+        open={removeLang !== null}
+        title={`Remove the ${removeLang ? LANG_LABEL[removeLang] : ''} version?`}
+        message="The headline, body and SEO fields for this language will be removed when you save. The other language is not affected."
+        confirmLabel="Remove version"
+        onCancel={() => setRemoveLang(null)}
+        onConfirm={() => {
+          const l = removeLang!;
+          setDraft((d) => { const versions = { ...d.versions }; delete versions[l]; return { ...d, versions }; });
+          setLang(LANGS.find((x) => x !== l)!);
+          setRemoveLang(null);
+        }}
+      />
+    </>
+  );
+}

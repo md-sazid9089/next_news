@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { ADMIN_INTERNAL_PREFIX, isWithin, resolveAdminBasePath } from '@/admin/paths';
 import { LOCALE_COOKIE } from '@/i18n/config';
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
@@ -8,6 +9,23 @@ function isBanglaPath(pathname: string): boolean {
   return pathname === '/bn' || pathname.startsWith('/bn/');
 }
 
+function adminResponse(request: NextRequest, pathname: string): NextResponse | null {
+  // The internal admin segment is never reachable directly.
+  if (isWithin(pathname, ADMIN_INTERNAL_PREFIX)) {
+    return NextResponse.rewrite(new URL('/en/__not-found', request.url));
+  }
+  const base = resolveAdminBasePath(process.env.TNN_ADMIN_PATH, process.env.NODE_ENV);
+  if (!base || !isWithin(pathname, base)) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = `${ADMIN_INTERNAL_PREFIX}${pathname.slice(base.length)}`;
+  const response = NextResponse.rewrite(url);
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  response.headers.set('X-Frame-Options', 'DENY');
+  return response;
+}
+
 /**
  * English keeps the existing unprefixed URLs (internally rewritten to /en),
  * Bangla lives under /bn. A remembered Bangla preference sends unprefixed
@@ -15,6 +33,8 @@ function isBanglaPath(pathname: string): boolean {
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const admin = adminResponse(request, pathname);
+  if (admin) return admin;
   const preferred = request.cookies.get(LOCALE_COOKIE)?.value;
 
   // Only top-level page loads change the remembered language; prefetches and

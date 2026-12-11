@@ -8,7 +8,7 @@ import styles from './MainNewsGrid.module.css';
 
 interface Props {
   topNews: Article[];
-  lead: Article;
+  lead?: Article;
   carousel: Article[];
   supporting: { withImage: Article[]; textOnly: Article[] };
   locale?: Locale;

@@ -1,3 +1,4 @@
+import { withPayload } from '@payloadcms/next/withPayload';
 import type { NextConfig } from 'next';
 
 // Allow the Figma Make preview origin during development only.
@@ -7,6 +8,9 @@ const previewHost = process.env.FIGMA_PUBLIC_URL
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_LIVE_EDITION: (process.env.DATABASE_URL || process.env.POSTGRES_URL) && process.env.PAYLOAD_SECRET ? '1' : '',
+  },
   ...(process.env.FIGMA && previewHost ? { allowedDevOrigins: [previewHost] } : {}),
   images: {
     formats: ['image/avif', 'image/webp'],
@@ -19,4 +23,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withPayload(nextConfig);
