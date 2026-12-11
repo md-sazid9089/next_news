@@ -1,0 +1,75 @@
+# Runs the Playwright suite (desktop and mobile) against a deployed Vercel Preview.
+# The backend tests write and then delete QA content, so this is for Preview deployments only. The admin and backend
+# tests run only when the PREVIEW_ADMIN_PATH, PREVIEW_ADMIN_ACCESS_KEY and PREVIEW_ADMIN_SUPER_KEY repository secrets
+# are set; without them they are skipped and the public-site tests still run.
+name: End-to-end tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Preview deployment URL (https://….vercel.app)
+        required: true
+      grep:
+        description: Only run tests whose title matches this (optional)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BASE_URL: ${{ inputs.base_url }}
+      GREP: ${{ inputs.grep }}
+    steps:
+      - name: Refuse anything but a preview deployment
+        run: |
+          case "$BASE_URL" in
+            https://*.vercel.app) ;;
+            *) echo "base_url must be a https://….vercel.app preview deployment"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The suite needs only the test runner, not the app's dependencies.
+      - name: Install Playwright
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir e2e && cd e2e
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @playwright/test@1.49.1
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+          cp -r "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/playwright.config.ts" .
+
+      - name: Run the suite
+        working-directory: ${{ runner.temp }}/e2e
+        env:
+          ADMIN_PATH: ${{ secrets.PREVIEW_ADMIN_PATH }}
+          ADMIN_ACCESS_KEY: ${{ secrets.PREVIEW_ADMIN_ACCESS_KEY }}
+          ADMIN_SUPER_KEY: ${{ secrets.PREVIEW_ADMIN_SUPER_KEY }}
+        run: npx playwright test --reporter=list --trace=retain-on-failure ${GREP:+--grep "$GREP"}
+
+      # Failure screenshots and traces of the public pages only: admin traces would record the access keys.
+      - name: Keep failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: |
+            ${{ runner.temp }}/e2e/test-results/
+            !${{ runner.temp }}/e2e/test-results/admin-*/**
+          retention-days: 7
+          if-no-files-found: ignore
