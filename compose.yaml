@@ -4,6 +4,10 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     working_dir: /workspace
+    environment:
+      # Local development values only; production secrets live in the hosting provider.
+      DATABASE_URL: postgres://tnn_dev:local-development-only@db:5432/tnn_dev
+      PAYLOAD_SECRET: local-development-only-payload-secret-value
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

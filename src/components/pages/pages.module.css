@@ -57,6 +57,12 @@
 .figure { margin-bottom: 28px; }
 .caption { margin-top: 8px; font-family: var(--font-body); font-size: 13px; line-height: 18px; color: var(--color-muted); }
 .body p { font-family: var(--font-body); font-size: var(--fs-body); line-height: 25.5px; color: var(--color-text); margin-bottom: 20px; }
+.body h2, .body h3 { font-family: var(--font-headline); color: var(--color-title); margin: 28px 0 12px; }
+.body ul, .body ol { font-family: var(--font-body); font-size: var(--fs-body); line-height: 25.5px; color: var(--color-text); margin: 0 0 20px; padding-left: 24px; }
+.body ul { list-style: disc; }
+.body ol { list-style: decimal; }
+.body blockquote { border-left: 3px solid var(--color-border); padding-left: 16px; margin: 0 0 20px; }
+.body a { text-decoration: underline; }
 .body .disclaimer { font-size: 14px; line-height: 20px; color: var(--color-copyright); border-top: 1px solid var(--color-border); padding-top: 16px; }
 .railTitle {
   font-family: var(--font-headline); font-size-adjust: var(--headline-xratio); letter-spacing: var(--headline-track); font-size: 24px; font-weight: var(--hw-bold);

@@ -25,7 +25,7 @@ export function AnalyticsScreen() {
     <>
       <PageHeader eyebrow="Insights" title="Analytics" description="Audience and content performance across both editions." actions={<Tabs idPrefix="range" label="Date range" value={range} onChange={setRange} items={RANGES.map((r) => ({ id: r.id, label: r.label }))} />} />
       <div className={s.stack} id="range-panel" role="tabpanel" aria-labelledby={`range-tab-${range}`}>
-        <Notice tone="info">Demonstration figures generated from the mock service. Connect an analytics provider to show real traffic.</Notice>
+        <Notice tone="info">Sample figures, not real traffic. Connect an analytics provider to show real numbers.</Notice>
         {data.error ? <Card><ErrorState error={data.error} onRetry={data.reload} title="Analytics could not load" /></Card> : data.loading || !d ? <Card><LoadingRows rows={6} label="Loading analytics" /></Card> : d.pageViews === 0 ? (
           <Card><EmptyState title="No traffic recorded for this period" /></Card>
         ) : (

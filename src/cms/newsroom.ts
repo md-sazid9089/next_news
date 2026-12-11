@@ -1,0 +1,185 @@
+import { randomUUID } from 'node:crypto';
+import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService } from '@/admin/data/contract';
+import { createAdminService } from '@/admin/data/logic';
+import type { AdminArticle, AdminCategory, AdminTag, Campaign, HomepageConfig, MediaAsset, SiteSettings } from '@/admin/types';
+import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
+import { getCms, txReq, withWriteLock } from './client';
+import { sanitizeHtml } from './sanitize';
+import { loadDatabase, persist, snapshot, writeRow } from './store';
+
+type Method = Exclude<keyof AdminContentService, 'uploadMedia'>;
+
+const METHODS: Record<Method, 'read' | 'write'> = {
+  getDashboard: 'read', listArticles: 'read', getArticle: 'read', saveArticle: 'write', setVersionStatus: 'write', deleteArticle: 'write',
+  listQueue: 'read', listMedia: 'read', updateMedia: 'write', deleteMedia: 'write', listCategories: 'read', saveCategory: 'write',
+  deleteCategory: 'write', listTags: 'read', saveTag: 'write', deleteTag: 'write', listPlacements: 'read', listCampaigns: 'read',
+  saveCampaign: 'write', deleteCampaign: 'write', getHomepage: 'read', saveHomepage: 'write', getAnalytics: 'read', getSettings: 'read',
+  saveSettings: 'write', listActivity: 'read', listAuthors: 'read',
+};
+
+export function isMethod(value: unknown): value is Method {
+  return typeof value === 'string' && Object.hasOwn(METHODS, value);
+}
+
+export const isWrite = (method: Method) => METHODS[method] === 'write';
+
+const invalid = (what: string) => new AdminServiceError(`That ${what} is not valid.`, 'validation');
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+/** Site-relative paths only: images go through next/image, which rejects unknown hosts. */
+const LOCAL_SRC = /^\/(?![/\\])[\w./-]{1,300}$/;
+const LINK = /^(https:\/\/[^\s"'<>]{1,500}|\/(?![/\\])[^\s"'<>]{0,300})$/;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, max = 5000): v is string => typeof v === 'string' && v.length <= max;
+const optStr = (v: unknown, max = 5000) => v === undefined || str(v, max);
+const isDate = (v: unknown) => v === undefined || (str(v, 40) && !Number.isNaN(Date.parse(v)));
+
+/** Never trust the browser: check the shape and rebuild every body before it is stored. */
+function cleanArticle(input: unknown): AdminArticle {
+  if (!isObject(input) || !str(input.id) || !ID.test(input.id) || !isObject(input.versions)) throw invalid('article');
+  const article = structuredClone(input) as unknown as AdminArticle;
+  if (!str(article.category, 80) || !optStr(article.subcategory, 80) || !str(article.authorId, 80) || !optStr(article.prefix, 80)) throw invalid('article');
+  if (!Array.isArray(article.tags) || !article.tags.every((t) => str(t, 80))) throw invalid('article');
+  if (article.image !== null) {
+    const image = article.image;
+    if (!isObject(image) || !str(image.src) || !LOCAL_SRC.test(image.src) || !str(image.alt, 500) || !str(image.caption, 1000) || !str(image.credit, 200)) {
+      throw new AdminServiceError('Choose the featured image from the Media Library.', 'validation');
+    }
+  }
+  for (const [lang, version] of Object.entries(article.versions)) {
+    if (!(LANGS as readonly string[]).includes(lang) || !isObject(version)) throw invalid('article');
+    if (!str(version.headline, 300) || !str(version.excerpt, 2000) || !str(version.body, 200_000) || !ARTICLE_STATUSES.includes(version.status)) throw invalid('article');
+    if (!isDate(version.scheduledFor) || !isDate(version.publishedAt) || !isObject(version.seo)) throw invalid('article');
+    if (version.seo.slug && (!str(version.seo.slug, 80) || !SLUG.test(version.seo.slug))) {
+      throw new AdminServiceError('A URL slug may only use lowercase letters, numbers and hyphens.', 'validation');
+    }
+    version.body = sanitizeHtml(version.body);
+  }
+  return article;
+}
+
+function checkArgs(method: Method, args: unknown[]): unknown[] {
+  const [first, second] = args;
+  switch (method) {
+    case 'saveArticle':
+      return [cleanArticle(first), str(second, 200) ? second : ''];
+    case 'updateMedia': {
+      const m = first as MediaAsset;
+      if (!isObject(m) || !str(m.id, 80) || !str(m.title, 200) || !str(m.alt, 500) || !str(m.caption, 1000) || !str(m.credit, 200)) throw invalid('media item');
+      return [m];
+    }
+    case 'saveCategory': {
+      const c = first as AdminCategory;
+      if (!isObject(c) || !str(c.slug, 80) || !SLUG.test(c.slug) || !str(c.name, 100) || !str(c.nameBn, 100) || !str(c.description, 500) || !Array.isArray(c.subcategories)) throw invalid('category');
+      if (!c.subcategories.every((s) => isObject(s) && str(s.slug, 80) && SLUG.test(s.slug) && str(s.name, 100) && str(s.nameBn, 100))) throw invalid('category');
+      return [c, optStr(second, 80) ? second : undefined];
+    }
+    case 'saveTag': {
+      const t = first as AdminTag;
+      if (!isObject(t) || !str(t.slug, 80) || !SLUG.test(t.slug) || !str(t.name, 100) || !str(t.nameBn, 100)) throw invalid('tag');
+      return [t, optStr(second, 80) ? second : undefined];
+    }
+    case 'saveCampaign': {
+      const c = first as Campaign;
+      if (!isObject(c) || !str(c.id, 80) || !ID.test(c.id) || !str(c.name, 200) || !str(c.advertiser, 200) || !str(c.placementId, 80) || !isDate(c.startsAt) || !isDate(c.endsAt)) throw invalid('campaign');
+      if (!str(c.creativeSrc) || !LOCAL_SRC.test(c.creativeSrc) || !str(c.href) || !LINK.test(c.href)) throw new AdminServiceError('Use a site path or an https:// link.', 'validation');
+      return [c];
+    }
+    case 'saveHomepage': {
+      const h = first as HomepageConfig;
+      if (!isObject(h) || !Array.isArray(h.desktopOrder) || !Array.isArray(h.mobileOrder) || !isObject(h.sections)) throw invalid('homepage layout');
+      for (const section of Object.values(h.sections)) {
+        if (!isObject(section) || !Array.isArray(section.slots) || !section.slots.every((s) => isObject(s) && (s.articleId === null || (str(s.articleId, 80) && ID.test(s.articleId))))) throw invalid('homepage layout');
+      }
+      return [h, second === true];
+    }
+    case 'saveSettings': {
+      const s = first as SiteSettings;
+      if (!isObject(s) || !str(s.siteName, 200) || !str(s.canonicalBase, 300) || !isObject(s.seo)) throw invalid('settings');
+      if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(s.canonicalBase)) throw new AdminServiceError('Canonical base URL must be an https:// origin.', 'validation');
+      return [s];
+    }
+    default:
+      return args.map((a) => (a !== undefined && !(['string', 'number', 'boolean'].includes(typeof a)) && !isObject(a) ? undefined : a));
+  }
+}
+
+/** Media keeps its stored file location; only descriptive fields are editable. */
+function lockMediaFields(db: Awaited<ReturnType<typeof loadDatabase>>, incoming: MediaAsset): MediaAsset {
+  const current = db.media.find((m) => m.id === incoming.id);
+  if (!current) throw new AdminServiceError('Media item not found.', 'not-found');
+  return { ...current, title: incoming.title, alt: incoming.alt, caption: incoming.caption, credit: incoming.credit };
+}
+
+async function run(method: Method, input: unknown[]): Promise<unknown> {
+  const db = await loadDatabase();
+  const before = snapshot(db);
+  const service = createAdminService(db);
+  if (method === 'saveArticle') {
+    const incoming = input[0] as AdminArticle;
+    const stored = db.articles.find((a) => a.id === incoming.id);
+    if (stored && stored.updatedAt !== incoming.updatedAt) {
+      throw new AdminServiceError('Someone else saved this article after you opened it. Reload to see their changes, then edit again.', 'conflict');
+    }
+  }
+  if (method === 'updateMedia') input = [lockMediaFields(db, input[0] as MediaAsset)];
+  const result = await (service[method] as (...a: unknown[]) => Promise<unknown>)(...input);
+  if (!isWrite(method)) return result;
+  await persist(before, db);
+  // The public site reads the last *published* layout, so drafts stay private.
+  if (method === 'saveHomepage' && input[1] === true) await writeRow('doc:homepage-live', 'doc', result as HomepageConfig);
+  if (method === 'deleteMedia') {
+    const cms = await getCms();
+    await cms.delete({ collection: 'media-files', where: { key: { equals: String(input[0]) } }, depth: 0, ...txReq() });
+  }
+  return result;
+}
+
+export async function runNewsroom(method: Method, args: unknown[]): Promise<unknown> {
+  const input = checkArgs(method, args);
+  return isWrite(method) ? withWriteLock(() => run(method, input)) : run(method, input);
+}
+
+const FILE_TYPES: Record<string, { ext: string; kind: 'image' | 'video'; matches: (b: Buffer) => boolean }> = {
+  'image/jpeg': { ext: 'jpg', kind: 'image', matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  'image/png': { ext: 'png', kind: 'image', matches: (b) => b.subarray(0, 4).toString('hex') === '89504e47' },
+  'image/gif': { ext: 'gif', kind: 'image', matches: (b) => b.subarray(0, 4).toString() === 'GIF8' },
+  'image/webp': { ext: 'webp', kind: 'image', matches: (b) => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' },
+  'video/mp4': { ext: 'mp4', kind: 'video', matches: (b) => b.subarray(4, 8).toString() === 'ftyp' },
+  'video/webm': { ext: 'webm', kind: 'video', matches: (b) => b.subarray(0, 4).toString('hex') === '1a45dfa3' },
+};
+
+export async function uploadMedia(file: File): Promise<MediaAsset> {
+  if (file.size > MAX_UPLOAD_BYTES) throw new AdminServiceError('Files must be smaller than 4 MB.', 'validation');
+  const type = FILE_TYPES[file.type];
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (!type || !type.matches(bytes)) throw new AdminServiceError('Upload a JPEG, PNG, GIF, WebP, MP4 or WebM file.', 'validation');
+
+  let width = 0;
+  let height = 0;
+  if (type.kind === 'image') {
+    const { default: sharp } = await import('sharp');
+    try {
+      ({ width = 0, height = 0 } = await sharp(bytes).metadata());
+    } catch {
+      throw new AdminServiceError('That image could not be read.', 'validation');
+    }
+  }
+
+  const id = `up-${randomUUID()}`;
+  const src = `/media/${id}.${type.ext}`;
+  const now = new Date().toISOString();
+  const title = file.name.replace(/[^\w .()-]/g, '_').slice(0, 120) || 'upload';
+  const asset: MediaAsset = {
+    id, kind: type.kind, title, src, thumb: type.kind === 'image' ? src : '/branding/header-banner-poster.webp', alt: '', caption: '', credit: '',
+    width, height, sizeKb: Math.max(1, Math.round(file.size / 1024)), format: type.ext.toUpperCase(), uploadedAt: now, usedIn: [],
+  };
+  await withWriteLock(async () => {
+    const cms = await getCms();
+    await cms.create({ collection: 'media-files', data: { key: id, mime: file.type, content: bytes.toString('base64') }, depth: 0, ...txReq() });
+    await writeRow(`media:${id}`, 'media', asset, -Date.now());
+    await writeRow(`activity:act-${Date.now()}`, 'activity', { id: `act-${Date.now()}`, at: now, action: 'media', target: title, detail: 'Uploaded' }, -Date.now());
+  });
+  return asset;
+}

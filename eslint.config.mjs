@@ -10,7 +10,7 @@ const config = [
     rules: { '@next/next/no-img-element': 'off' },
   },
   {
-    ignores: ['.next/**', '.vercel/**', '.pnpm-store/**', 'node_modules/**', 'next-env.d.ts', 'test-results/**', 'playwright-report/**', 'references/**'],
+    ignores: ['.next/**', 'src/migrations/**', '.vercel/**', '.pnpm-store/**', 'node_modules/**', 'next-env.d.ts', 'test-results/**', 'playwright-report/**', 'references/**'],
   },
 ];
 

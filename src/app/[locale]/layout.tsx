@@ -4,10 +4,9 @@ import { brand } from '@/config/brand';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { TopAdvertisement } from '@/components/homepage/TopAdvertisement';
-import { homepage } from '@/data/homepage';
 import { locales, isLocale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
-import { getArticles } from '@/lib/articles';
+import { getContent } from '@/lib/content';
 import { ibmPlexSerif, inter, libreCaslonCondensed, notoSansBengali, notoSerifBengali, unifraktur } from '../fonts';
 import '@/styles/tokens.css';
 import '@/styles/globals.css';
@@ -54,6 +53,8 @@ export const viewport: Viewport = {
   themeColor: brand.primaryColor,
 };
 
+export const revalidate = 60;
+
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
@@ -62,7 +63,7 @@ export default async function RootLayout({ children, params }: { children: React
   const { locale: rawLocale } = await params;
   if (!isLocale(rawLocale)) notFound();
   const locale = rawLocale;
-  const stories = getArticles(homepage.mastheadStories, locale);
+  const stories = (await getContent(locale)).home.mastheadStories;
   const logoUrl = `${brand.siteUrl}${brand.logo.icon512}`;
   const structuredData = [
     { '@context': 'https://schema.org', '@type': 'Organization', name: brand.name, url: brand.siteUrl, logo: logoUrl },

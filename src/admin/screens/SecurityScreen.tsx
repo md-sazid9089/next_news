@@ -11,7 +11,7 @@ import { formatDateTime, relativeTime } from '../utils';
 import { ACTION_TONE } from './lookups';
 import s from './screens.module.css';
 
-export interface SecurityAuthEvent { id: number; at: string; type: string; ip: string; agent: string }
+export interface SecurityAuthEvent { id: string; at: string; type: string; ip: string; agent: string }
 export interface SecurityProps {
   mode: 'env-hash' | 'dev-mock' | 'unconfigured';
   production: boolean;
@@ -98,7 +98,7 @@ export function SecurityScreen(props: SecurityProps) {
             )}
           </div>
         </Card>
-        <p className={s.small + ' ' + s.muted}>Authentication events are kept in server memory for this frontend phase and reset when the server restarts. IP addresses are masked.</p>
+        <p className={s.small + ' ' + s.muted}>The most recent authentication events. IP addresses are masked.</p>
       </div>
       <RotateKeyModal which={rotate} onClose={() => setRotate(null)} />
     </>

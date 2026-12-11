@@ -1,0 +1,55 @@
+import { revalidatePath } from 'next/cache';
+import { NextResponse, type NextRequest } from 'next/server';
+import { AdminServiceError } from '@/admin/data/contract';
+import { adminBasePath } from '@/admin/server/config';
+import { sameOrigin } from '@/admin/server/request';
+import { SESSION_COOKIE, verifyToken } from '@/admin/server/session';
+import { hasDatabase } from '@/cms/client';
+import { isMethod, isWrite, runNewsroom, uploadMedia } from '@/cms/newsroom';
+import { clearContentCache } from '@/lib/content';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+/** A 4 MB upload plus multipart framing. */
+const MAX_REQUEST_BYTES = 4.5 * 1024 * 1024;
+const NO_STORE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+const STATUS: Record<AdminServiceError['code'], number> = { validation: 400, conflict: 409, 'not-found': 404, 'session-expired': 401, network: 502 };
+
+const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
+const fail = (error: string, code: AdminServiceError['code'], status = STATUS[code]) => reply({ error, code }, status);
+
+function publish() {
+  clearContentCache();
+  revalidatePath('/[locale]', 'layout');
+}
+
+export async function POST(request: NextRequest) {
+  if (!adminBasePath()) return reply({ error: 'not-found' }, 404);
+  if (!sameOrigin(request)) return reply({ error: 'forbidden' }, 403);
+  if (!verifyToken(request.cookies.get(SESSION_COOKIE)?.value, 'session')) {
+    return fail('Your session has expired. Sign in again.', 'session-expired');
+  }
+  if (!hasDatabase()) return fail('No database is configured for the newsroom.', 'network', 503);
+  // Vercel caps bodies at 4.5 MB; reject anything larger before reading it.
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_REQUEST_BYTES) return fail('That request is too large.', 'validation', 413);
+
+  try {
+    if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
+      const file = (await request.formData()).get('file');
+      if (!(file instanceof File)) return fail('Choose a file to upload.', 'validation');
+      return reply({ result: await uploadMedia(file) });
+    }
+    const body = (await request.json().catch(() => null)) as { method?: unknown; args?: unknown } | null;
+    if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
+    // JSON turns omitted trailing arguments into null; the service expects undefined.
+    const args = body.args.map((a) => (a === null ? undefined : a));
+    const result = await runNewsroom(body.method, args);
+    if (isWrite(body.method)) publish();
+    return reply({ result: result ?? null });
+  } catch (error) {
+    if (error instanceof AdminServiceError) return fail(error.message, error.code);
+    console.error('Newsroom request failed', error);
+    return fail('The newsroom service could not complete that request.', 'network', 500);
+  }
+}

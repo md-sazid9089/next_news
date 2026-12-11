@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getAuthAdapter } from '@/admin/server/auth';
 import { adminBasePath } from '@/admin/server/config';
-import { clearFailures, isLockedOut, recordAuthEvent, recordFailure } from '@/admin/server/securityLog';
+import { sameOrigin } from '@/admin/server/request';
+import { clearFailures, guardedAttempt, recordAuthEvent } from '@/admin/server/securityLog';
 import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
@@ -22,17 +23,6 @@ function json(body: unknown, status = 200) {
 
 function clientIp(request: NextRequest): string {
   return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || '127.0.0.1';
-}
-
-function sameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  if (!origin || !host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,7 +54,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const agent = request.headers.get('user-agent');
 
   if (action === 'logout') {
-    recordAuthEvent('signed-out', ip, agent);
+    await recordAuthEvent('signed-out', ip, agent);
     const response = json({ ok: true, redirect: base });
     response.cookies.set(SESSION_COOKIE, '', cookieOptions(base, 0));
     response.cookies.set(STEP_COOKIE, '', cookieOptions(base, 0));
@@ -76,12 +66,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const adapter = getAuthAdapter();
   if (!adapter.configured) return json({ error: 'not-configured' }, 503);
 
-  const lock = isLockedOut(ip);
-  if (lock.locked) {
-    recordAuthEvent('locked-out', ip, agent);
-    return json({ error: 'locked', retryAfterSeconds: lock.retryAfterSeconds }, 429);
-  }
-
   const key = await readKey(request);
   if (!key) return json({ error: 'invalid-request' }, 400);
 
@@ -90,10 +74,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const step = action === 'access-key' ? 'access' : 'super';
-  const valid = await adapter.verifyKey(step, key);
-  if (!valid) {
-    const remaining = recordFailure(ip);
-    recordAuthEvent(step === 'access' ? 'access-key-rejected' : 'super-key-rejected', ip, agent);
+  const outcome = await guardedAttempt(ip, () => adapter.verifyKey(step, key));
+  if (outcome.locked) {
+    await recordAuthEvent('locked-out', ip, agent);
+    return json({ error: 'locked', retryAfterSeconds: outcome.retryAfterSeconds }, 429);
+  }
+  if (!outcome.valid) {
+    const remaining = outcome.remaining;
+    await recordAuthEvent(step === 'access' ? 'access-key-rejected' : 'super-key-rejected', ip, agent);
     await pause(400);
     return json({ error: 'invalid-key', remainingAttempts: remaining }, 401);
   }
@@ -101,7 +89,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (step === 'access') {
     const issued = issueToken('access-verified', STEP_TTL_SECONDS);
     if (!issued) return json({ error: 'not-configured' }, 503);
-    recordAuthEvent('access-key-accepted', ip, agent);
+    await recordAuthEvent('access-key-accepted', ip, agent);
     const response = json({ ok: true, next: 'super-key', expiresInSeconds: STEP_TTL_SECONDS });
     response.cookies.set(STEP_COOKIE, issued.token, cookieOptions(base, STEP_TTL_SECONDS));
     return response;
@@ -109,8 +97,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const issued = issueToken('session', SESSION_TTL_SECONDS);
   if (!issued) return json({ error: 'not-configured' }, 503);
-  clearFailures(ip);
-  recordAuthEvent('super-key-accepted', ip, agent);
+  await clearFailures(ip);
+  await recordAuthEvent('super-key-accepted', ip, agent);
   const response = json({ ok: true, redirect: `${base}/dashboard` });
   response.cookies.set(STEP_COOKIE, '', cookieOptions(base, 0));
   response.cookies.set(SESSION_COOKIE, issued.token, cookieOptions(base, SESSION_TTL_SECONDS));

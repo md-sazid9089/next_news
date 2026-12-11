@@ -5,7 +5,7 @@ import { isLocale } from '@/i18n/config';
 import { divisionLabel, districtLabel } from '@/i18n/content';
 import { localizeDigits } from '@/i18n/format';
 import { t } from '@/i18n/messages';
-import { searchArticles } from '@/lib/articles';
+import { getContent } from '@/lib/content';
 import { pageMetadata } from '@/lib/seo';
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
@@ -23,7 +23,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   const q = one(sp.q).trim();
   const division = one(sp.division);
   const district = one(sp.district);
-  const results = q || division ? searchArticles({ q, division: division || undefined, district: district || undefined }, locale) : [];
+  const results = q || division ? (await getContent(locale)).search({ q, division: division || undefined, district: district || undefined }) : [];
   const scope = [district ? districtLabel(district, locale) : '', division ? divisionLabel(division, locale) : ''].filter(Boolean).join(', ');
   const title = q ? `${t(locale, 'searchResultsFor')} “${q}”` : scope ? `${t(locale, 'newsFrom')} ${scope}` : t(locale, 'searchPageTitle');
   const count = results.length;

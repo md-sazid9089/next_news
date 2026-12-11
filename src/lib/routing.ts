@@ -1,4 +1,3 @@
-import { articles } from '@/data/articles';
 import { categories, getCategory } from '@/data/categories';
 import { getStaticPage, staticPages, type StaticPage } from '@/data/staticPages';
 import type { Article } from '@/types/article';
@@ -17,7 +16,7 @@ export type ResolvedRoute =
  *   /{category}[/{sub}]/news/{slug}  -> article
  *   /{static-page}                   -> information page
  */
-export function resolveRoute(segments: string[]): ResolvedRoute {
+export function resolveRoute(segments: string[], articles: Article[]): ResolvedRoute {
   const [first, second] = segments;
   if (!first) return { kind: 'not-found' };
 
@@ -39,11 +38,11 @@ export function resolveRoute(segments: string[]): ResolvedRoute {
   return { kind: 'not-found' };
 }
 
-export function allRouteSegments(): string[][] {
+/** Routes that never change between deploys. */
+export function fixedRouteSegments(): string[][] {
   return [
     ...categories.map((c) => [c.slug]),
     ...categories.flatMap((c) => c.subcategories.map((s) => [c.slug, s.slug])),
-    ...articles.map((a) => (a.subcategory ? [a.category, a.subcategory, 'news', a.slug] : [a.category, 'news', a.slug])),
     ...staticPages.map((p) => [p.slug]),
   ];
 }

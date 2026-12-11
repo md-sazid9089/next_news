@@ -6,11 +6,11 @@ import { brand } from '@/config/brand';
 import { ads } from '@/data/advertisements';
 import { getAuthor } from '@/data/authors';
 import { getCategory } from '@/data/categories';
-import { homepage } from '@/data/homepage';
 import { localizeAuthor, localizeCategory } from '@/i18n/content';
 import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
-import { articleHref, categoryHref, getArticles, sectionLabel } from '@/lib/articles';
+import { articleHref, categoryHref, sectionLabel } from '@/lib/articles';
+import { getContent } from '@/lib/content';
 import { formatDateTime } from '@/lib/edition';
 import type { Article } from '@/types/article';
 import { BackButton } from './BackButton';
@@ -19,13 +19,14 @@ import { VideoPlayerDemo } from './VideoPlayerDemo';
 import styles from './pages.module.css';
 
 /** Article detail: Editor's Pick rail, 736px reading column, ads and related stories. */
-export function ArticlePage({ article, locale = 'en' }: { article: Article; locale?: Locale }) {
+export async function ArticlePage({ article, locale = 'en' }: { article: Article; locale?: Locale }) {
   const baseAuthor = getAuthor(article.authorId);
   const author = baseAuthor ? localizeAuthor(baseAuthor, locale) : undefined;
   const category = getCategory(article.category);
   const localizedCategory = category ? localizeCategory(category, locale) : undefined;
-  const related = getArticles(article.relatedIds, locale);
-  const picks = getArticles(homepage.editorsPick, locale).filter((a) => a.id !== article.id).slice(0, 5);
+  const content = await getContent(locale);
+  const related = content.pick(article.relatedIds);
+  const picks = content.home.editorsPick.filter((a) => a.id !== article.id).slice(0, 5);
   const localePrefix = locale === 'bn' ? '/bn' : '';
   const articlePath = articleHref(article);
   const canonicalPath = `${localePrefix}${articlePath}`;
@@ -69,7 +70,7 @@ export function ArticlePage({ article, locale = 'en' }: { article: Article; loca
         </aside>
 
         <article className={styles.article}>
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd).replace(/</g, '\\u003c') }} />
           <h1 className={`headline ${styles.articleTitle}`}>
             {article.prefix && (
               <>
@@ -106,11 +107,16 @@ export function ArticlePage({ article, locale = 'en' }: { article: Article; loca
             </figure>
           )}
 
-          <div className={styles.body}>
-            {article.body.map((p, i) => (
-              <p key={i} className={i === article.body.length - 1 ? styles.disclaimer : undefined}>{p}</p>
-            ))}
-          </div>
+          {article.bodyHtml !== undefined ? (
+            // Sanitised on the server by `sanitizeHtml` before it reaches this component.
+            <div className={styles.body} dangerouslySetInnerHTML={{ __html: article.bodyHtml }} />
+          ) : (
+            <div className={styles.body}>
+              {article.body.map((p, i) => (
+                <p key={i} className={i === article.body.length - 1 ? styles.disclaimer : undefined}>{p}</p>
+              ))}
+            </div>
+          )}
         </article>
 
         <aside className={styles.articleRight} aria-label={t(locale, 'relatedStories')}>

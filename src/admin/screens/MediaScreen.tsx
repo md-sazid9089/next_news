@@ -63,7 +63,7 @@ export function MediaScreen() {
         description="Photos, video assets and galleries used across both editions."
         actions={<Button variant="primary" icon={<Upload size={15} aria-hidden />} onClick={() => input.current?.click()} busy={uploading.length > 0}>Upload</Button>}
       />
-      <input ref={input} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void upload(e.target.files ?? []); e.target.value = ''; }} data-testid="media-upload-input" />
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm" multiple hidden onChange={(e) => { void upload(e.target.files ?? []); e.target.value = ''; }} data-testid="media-upload-input" />
       <div className={s.stack}>
         <div
           className={`${md.drop} ${dragOver ? md.dropActive : ''}`}
@@ -72,7 +72,7 @@ export function MediaScreen() {
           onDrop={onDrop}
         >
           <Upload size={18} aria-hidden />
-          {uploading.length ? <span role="status">Uploading {uploading.join(', ')}…</span> : <span>Drag images or videos here, or <button type="button" onClick={() => input.current?.click()}>browse files</button>. Images up to 10 MB, videos up to 200 MB.</span>}
+          {uploading.length ? <span role="status">Uploading {uploading.join(', ')}…</span> : <span>Drag images or videos here, or <button type="button" onClick={() => input.current?.click()}>browse files</button>. JPEG, PNG, GIF, WebP, MP4 or WebM, up to 4 MB each.</span>}
         </div>
         <Card flush>
           <div style={{ padding: '0 12px' }}>

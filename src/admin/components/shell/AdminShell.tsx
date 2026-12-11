@@ -3,6 +3,7 @@
 import { Clock, ExternalLink, LogOut, Menu, Plus, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { setAdminApiBase } from '../../data/service';
 import { Button, ButtonLink, Modal, ToastProvider } from '../ui';
 import { AdminProvider, useAdmin } from './AdminContext';
 import { AdminLink } from './AdminLink';
@@ -10,6 +11,8 @@ import { NAV_GROUPS, activeNav } from './nav';
 import styles from './shell.module.css';
 
 export function AdminShell({ basePath, sessionExpiresAt, children }: { basePath: string; sessionExpiresAt: number; children: ReactNode }) {
+  // Set during render so it is in place before any screen's data effect runs.
+  setAdminApiBase(basePath);
   return (
     <AdminProvider basePath={basePath} sessionExpiresAt={sessionExpiresAt}>
       <ToastProvider>
