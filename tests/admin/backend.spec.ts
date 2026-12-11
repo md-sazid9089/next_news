@@ -40,9 +40,13 @@ interface Article { id: string; updatedAt: string; versions: Record<string, Vers
  * So one reader seeing the new page does not mean the next one will. The check loads the page in the browser until it
  * has the expected status, in the reader's own session and in a brand-new one, bounded at 5 s (observed: under 2 s).
  */
-async function reaches(page: Page, url: string, expected: number) {
+async function reaches(page: Page, url: string, expected: number, timeout = 5_000) {
+  // The status is known once the browser commits the navigation; waiting for the full load would make a slow machine's
+  // rendering, not the site, use up the time. Content checks that follow still wait for the page.
   const load = (p: Page) =>
-    expect.poll(async () => (await p.goto(url))?.status(), { message: `${url} -> ${expected}`, timeout: 5_000, intervals: [250, 500, 1_000] }).toBe(expected);
+    expect
+      .poll(async () => (await p.goto(url, { waitUntil: 'commit' }))?.status(), { message: `${url} -> ${expected}`, timeout, intervals: [250, 500, 1_000] })
+      .toBe(expected);
   await load(page);
   const fresh = await page.context().browser()!.newContext();
   try {
@@ -141,6 +145,9 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
   expect(await api<Article | null>(page.request, 'getArticle', [id])).toBeNull();
 });
 
+/** A cached page left over from before a go-live is replaced within this; without the go-live expiry it lasts ~a minute. */
+const GO_LIVE_TIMEOUT = 10_000;
+
 test('scheduled stories go live at their time, per language, without any admin action', async ({ page, browser }) => {
   test.setTimeout(120_000);
   await signIn(page);
@@ -166,17 +173,19 @@ test('scheduled stories go live at their time, per language, without any admin a
     await reader.clearCookies();
 
     // ...which are replaced when the English version's time comes, not when they would have expired a minute later.
+    // Pages rendered before a go-live are cached until it (rounded up to the second); the request that finds one expired
+    // still gets it once (STALE) while it regenerates. Measured over HTTP: STALE at +1.8 s, the story at +3.1 s.
     await until(enAt);
-    await reaches(pub, url, 200);
+    await reaches(pub, url, 200, GO_LIVE_TIMEOUT);
     await expect(pub.getByText('Scheduled body')).toBeVisible();
     // The Bangla version keeps its own time: until then, Bangla readers get the English story.
-    await reaches(pub, `/bn${url}`, 200);
+    await reaches(pub, `/bn${url}`, 200, GO_LIVE_TIMEOUT);
     await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
     expect(await pub.content()).not.toContain(bnHeadline);
 
     await until(bnAt);
     await expect
-      .poll(async () => { await pub.goto(`/bn${url}`); return pub.getByRole('heading', { level: 1 }).textContent(); }, { timeout: 5_000, intervals: [250, 500, 1_000] })
+      .poll(async () => { await pub.goto(`/bn${url}`); return pub.getByRole('heading', { level: 1 }).textContent(); }, { timeout: GO_LIVE_TIMEOUT, intervals: [250, 500, 1_000] })
       .toContain(bnHeadline);
   } finally {
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
