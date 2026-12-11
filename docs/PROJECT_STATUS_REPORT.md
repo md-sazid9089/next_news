@@ -9,21 +9,28 @@ Vercel, Neon and the live site at that time. No secrets are included.
 - **Deployed:** the code is running on Vercel.
 - **Production-verified:** checked on www.nextnews.online.
 
-## Update: 11 December 2026, after the final sprint
+## Update: 11 December 2026, final release
 
-The final results are in [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md). Read the audit below as
-the earlier snapshot.
+The current verdict and evidence are in [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md): **COMPLETE,
+about 97%, readiness 92/100, no P0 blockers.** Read the audit below as the earlier snapshot.
 
 **Changes since the audit**
-- **The "cached 404" is not persistent.** It is a stale window of under one second after each admin write, measured
-  on preview and production.
-  - Production publishing was verified end to end over HTTP, including a draft-URL visit before publishing.
-- **Deleted uploads:** the CDN no longer serves them (`198a167`, preview only).
-- **Tests:** scheduled publishing, stale-save rejection, homepage drafts and media now pass on desktop and mobile:
-  10 of 10.
-- **Static checks:** lint and typecheck pass.
-- **Still open:** the publish test fails at browser level, on desktop and mobile.
-- **Readiness:** 80 / 100. **Completion:** about 90%.
+- **Production:** `b2fvghr3f`, deployed from `f39218e` (the merge of PR #3).
+  - It passed a browser smoke test of publish, unpublish, republish, independent Bangla publishing, scheduled go-live
+    and media deletion, with all QA content removed afterwards.
+- **Browser publishing staleness explained.** Vercel's CDN answers one request with the previous copy (`STALE`)
+  after an on-demand expiry, even after another client has already received the new page.
+  - The app's invalidation was already immediate. The test was corrected to check in the browser, in existing and
+    new sessions.
+- **Scheduled go-live freshness fixed:** pages rendered before a go-live are cached only until it. Previously the
+  cached 404 lasted up to 60 s.
+- **Deleted uploads:** they no longer survive in Vercel's image cache or in readers' browsers. Uploads now skip the
+  optimiser and are revalidated on every use.
+- **Tests:** 111 of 112 passed, plus 1 legitimate skip and 0 failures.
+  - Public tests ran in GitHub Actions.
+  - The credentialed admin and backend tests ran locally against preview.
+  - The earlier homepage and regional-search timeouts did not occur on a GitHub runner.
+- **Security:** the partly exposed preview admin path was rotated, and the old previews that accepted it were removed.
 
 ## 1. Overall progress
 

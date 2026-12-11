@@ -45,7 +45,12 @@ Next.js does not load either file name automatically, so a local build can never
 ## Release procedure
 
 1. On the feature branch, run `pnpm lint`, `pnpm typecheck` and `pnpm build`.
-2. Push the branch, wait for the preview, then run Playwright against it. Use `BASE_URL` and `ADMIN_PATH`, plus the preview keys from `.env.preview.local`.
+2. Push the branch and open a pull request.
+   - [.github/workflows/e2e.yml](../.github/workflows/e2e.yml) waits for that commit's Vercel preview and runs the
+     Playwright suite against it.
+   - The admin and backend tests run only if the `PREVIEW_ADMIN_*` repository secrets are set. Otherwise run them
+     locally with `BASE_URL`, `ADMIN_PATH` and the preview keys from `.env.preview.local`.
+   - On Windows Git Bash, set `MSYS_NO_PATHCONV=1`.
 3. Create a Neon restore branch: `neon branches create --project-id little-mode-52928393 --name backup-<date> --parent production`.
 4. Merge into `main` and push. Vercel then builds and promotes production.
 5. Check `https://www.nextnews.online/api/health` and expect `{"status":"ok","database":"ok"}`.
@@ -54,8 +59,8 @@ Next.js does not load either file name automatically, so a local build can never
 ## Rollback
 
 - **Application:** run `vercel rollback <previous-production-deployment-url>`, or use Deployments → Promote in the Vercel dashboard.
-  - The previous production deployment (the static demo frontend) is `zippy-carbon-v09j4mq-reu4iuzp2-md-sazid9089s-projects.vercel.app`.
-  - It does not use the database, so rolling back to it is always safe.
+  - The previous database-backed production deployment is `zippy-carbon-v09j4mq-idi1af9l0-md-sazid9089s-projects.vercel.app`. It uses the same schema, so it is a safe rollback.
+  - The static demo frontend, `zippy-carbon-v09j4mq-reu4iuzp2-md-sazid9089s-projects.vercel.app`, does not use the database, so it is a last resort that is always safe.
 - **Database:** migrations only add tables.
   - To recover data, restore the `production` branch from the backup branch, or use point-in-time restore. See [DATABASE_OPERATIONS.md](DATABASE_OPERATIONS.md).
 - **Code:** revert the merge commit on `main` and push.

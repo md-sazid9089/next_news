@@ -102,7 +102,8 @@ To match the existing admin TypeScript types exactly, the database uses two gene
   - The `doc` rows include `doc:homepage` (the draft layout), `doc:homepage-live` (the published layout the public
     site reads) and `doc:settings`.
 - **`media-files`** stores uploaded file bytes as base64, plus the MIME type. They are served from
-  `/media/{id}.{ext}` with an immutable cache header.
+  `/media/{id}.{ext}` as `private, no-cache` with the upload id as ETag, so a deleted upload is gone on the next
+  request. Uploads skip the Next.js image optimiser, whose CDN copies would outlive a deletion.
 
 Every collection denies access through Payload's own access control. The only way in is the session-checked API
 route.
@@ -170,6 +171,8 @@ results, and [docs/PROJECT_STATUS_REPORT.md](docs/PROJECT_STATUS_REPORT.md) for 
   - The admin panel saves to the database, so changes survive reloads and redeploys.
   - The public pages read published versions from the database, with a 60-second ISR window plus on-demand
     revalidation after each admin write.
+  - Scheduled versions go live with no admin action. Pages rendered shortly before a go-live are cached only until
+    that moment.
 - **Neon:**
   - The project has separate `production` and `preview` branches, with different credentials.
   - The previously exposed password has been rotated on both branches.
@@ -186,6 +189,9 @@ results, and [docs/PROJECT_STATUS_REPORT.md](docs/PROJECT_STATUS_REPORT.md) for 
   - Upload signature checks
   - TLS `verify-full`
   - Dependency fixes
+- **Tests:**
+  - 111 of 112 Playwright tests pass on desktop and mobile, with 1 legitimate skip.
+  - [.github/workflows/e2e.yml](.github/workflows/e2e.yml) runs the suite against each pull request's Vercel preview.
 
 ### Known limitations
 - The Analytics screen shows generated sample numbers.
@@ -195,6 +201,7 @@ results, and [docs/PROJECT_STATUS_REPORT.md](docs/PROJECT_STATUS_REPORT.md) for 
 - Content is stored as JSON in a generic `records` table, and each admin write loads the full record set. This suits
   hundreds of articles, not tens of thousands.
 - The Payload CLI needs `"type": "module"` in `package.json` on Node 26.
-- After an admin write, the public page can serve the previous version for under a second while the CDN purge
-  completes.
+- After an admin write or a scheduled go-live, Vercel's CDN can still send the previous version of a page once
+  (`x-vercel-cache: STALE`) while it regenerates. Readers see the change within about a second.
+- Uploads are served at their original size and format, not optimised.
 - The site is an educational demo and stays `noindex`.
