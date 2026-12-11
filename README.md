@@ -162,7 +162,7 @@ pnpm test                             # Playwright against a running server (BAS
 ## Current status
 
 See [docs/PRODUCTION_READINESS_REPORT.md](docs/PRODUCTION_READINESS_REPORT.md) for the release verdict and test
-results. Operational detail is in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md),
+results, and [docs/PROJECT_STATUS_REPORT.md](docs/PROJECT_STATUS_REPORT.md) for the component-by-component audit. Operational detail is in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md),
 [docs/DATABASE_OPERATIONS.md](docs/DATABASE_OPERATIONS.md) and [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
 
 ### Done
@@ -195,4 +195,6 @@ results. Operational detail is in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUI
 - Content is stored as JSON in a generic `records` table, and each admin write loads the full record set. This suits
   hundreds of articles, not tens of thousands.
 - The Payload CLI needs `"type": "module"` in `package.json` on Node 26.
+- After an admin write, the public page can serve the previous version for under a second while the CDN purge
+  completes.
 - The site is an educational demo and stays `noindex`.
