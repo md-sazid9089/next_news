@@ -13,3 +13,39 @@
 - Admin data service remains mock-only. Authentication, rate limiting and audit are not production ready; no Payload integration yet.
 - Restart local services with updated store configuration: `docker compose up -d --build`.
 - Baseline: `docker compose exec app pnpm lint`, `docker compose exec app pnpm typecheck`, `docker compose exec app pnpm build`.
+
+## 2026-12-10 to 2026-12-11: integration completed and released
+
+**Supersedes:** the entries above describe the earlier mock-only state and are kept as history.
+
+**Backend**
+- Payload 3.95 runs on Postgres through the Local API only, with no Payload HTTP routes or admin UI. Content lives in
+  `records` and `media_files`, and the schema is created by migration `20261210_180601_initial`.
+- The admin client posts to `POST {adminPath}/api/content`. The server rules are in `src/admin/data/logic.ts`, and
+  the validation and transactions in `src/cms/newsroom.ts`.
+- Each write is one transaction under a Postgres advisory lock. A save from a stale copy is rejected with 409.
+- Public pages read only published versions, with ISR every 60 seconds plus on-demand revalidation after admin
+  writes. Scheduled versions go live by themselves.
+- Media uploads are stored in Postgres and served from `/media/up-*`.
+
+**Hosting**
+- Neon:
+  - Separate `production` and `preview` branches.
+  - The exposed password was rotated on both.
+  - Backup branch `backup-pre-release-2026-12-11` was taken before the release.
+- Vercel:
+  - Production and Preview environment variables are scoped separately.
+  - `pnpm vercel-build` migrates, seeds only an empty database, then builds.
+  - Functions are pinned to `sin1`, next to Neon. In `iad1`, each sign-in step had taken 3–5 seconds.
+
+**Tests**
+- Added `tests/admin/backend.spec.ts`, which covers the API checks, publishing lifecycle, scheduling, conflicts,
+  homepage drafts and media.
+- Admin tests now restore what they change.
+- Results are in `docs/PRODUCTION_READINESS_REPORT.md`.
+
+**Operational notes**
+- On Windows Git Bash, set `MSYS_NO_PATHCONV=1` before passing `ADMIN_PATH` to Playwright. Otherwise the leading `/` is
+  rewritten into a Windows path.
+- Running Playwright while Docker Desktop is also running exhausted this machine's memory: browser workers failed to
+  start with `0xC0000142`.

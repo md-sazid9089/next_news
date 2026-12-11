@@ -125,7 +125,10 @@ function loadDataset(): Promise<Dataset> {
   if (!hasDatabase()) {
     return Promise.resolve({ en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null });
   }
-  // Short-lived memo so one page build or a burst of requests shares a single query.
+  // During `next build`, the many concurrent page renders share one query. At runtime every render reads fresh data
+  // (React `cache` still dedupes within a request); a cross-request memo could re-cache content an admin write had
+  // just invalidated on another instance.
+  if (process.env.NEXT_PHASE !== 'phase-production-build') return loadFromDatabase();
   if (!memo || Date.now() - memo.at > 3000) {
     const data = loadFromDatabase();
     memo = { at: Date.now(), data };
@@ -144,7 +147,8 @@ function buildHome(config: HomepageConfig | null, locale: Locale, list: Article[
     if (!enabled(section)) return [];
     const saved = config?.sections[section];
     if (!saved) return pick(fallback);
-    return pick(saved.slots.filter((s) => s.id.startsWith(`${prefix}-`)).map((s) => s.articleId));
+    // Single slots are named after the prefix itself (`missed-lead`); lists are numbered (`top-1`).
+    return pick(saved.slots.filter((s) => s.id === prefix || s.id.startsWith(`${prefix}-`)).map((s) => s.articleId));
   };
 
   const h = bundledHome;
