@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
+import { isUpload } from '@/lib/uploads';
 import { localizeDigits } from '@/i18n/format';
 import { t } from '@/i18n/messages';
 import type { Gallery } from '@/types/article';
@@ -28,7 +29,7 @@ export function GalleryViewer({ gallery }: { gallery: Gallery }) {
   return (
     <section className={styles.viewer} aria-roledescription="carousel" aria-label={gallery.title}>
       <div className={styles.viewerStage}>
-        <Image key={photo.src + index} src={photo.src} alt={photo.alt} fill sizes="(max-width: 1024px) 100vw, 1000px" style={{ objectFit: 'contain' }} priority />
+        <Image key={photo.src + index} src={photo.src} alt={photo.alt} fill unoptimized={isUpload(photo.src)} sizes="(max-width: 1024px) 100vw, 1000px" style={{ objectFit: 'contain' }} priority />
         <button type="button" className={`${styles.viewerNav} ${styles.viewerPrev}`} onClick={() => go(index - 1)} aria-label={t(locale, 'previousPhoto')}>
           <ChevronLeft size={28} />
         </button>
@@ -42,7 +43,7 @@ export function GalleryViewer({ gallery }: { gallery: Gallery }) {
         {gallery.photos.map((p, i) => (
           <li key={i}>
             <button type="button" onClick={() => go(i)} aria-label={`${t(locale, 'showPhoto')} ${localizeDigits(i + 1, locale)}`} aria-current={i === index} className={i === index ? styles.thumbActive : undefined}>
-              <Image src={p.src} alt="" fill sizes="120px" style={{ objectFit: 'cover', objectPosition: p.position }} />
+              <Image src={p.src} alt="" fill sizes="120px" unoptimized={isUpload(p.src)} style={{ objectFit: 'cover', objectPosition: p.position }} />
             </button>
           </li>
         ))}

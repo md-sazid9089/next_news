@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from '@/components/i18n/LocaleLink';
+import { isUpload } from '@/lib/uploads';
 import type { ArticleImage } from '@/types/article';
 import styles from './news.module.css';
 
@@ -29,7 +30,7 @@ export function OverlayNewsCard({
 }: Props) {
   return (
     <article className={`${styles.overlay} ${className ?? ''}`} style={{ aspectRatio: aspect }}>
-      <Image src={image.src} alt={image.alt} fill sizes={sizes} className={styles.overlayImg} style={{ objectPosition: image.position }} />
+      <Image src={image.src} alt={image.alt} fill sizes={sizes} unoptimized={isUpload(image.src)} className={styles.overlayImg} style={{ objectPosition: image.position }} />
       <Link
         href={href}
         className={`${styles.overlayContent} ${variant === 'feature' ? styles.overlayFeature : styles.overlayGallery}`}

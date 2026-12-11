@@ -34,14 +34,22 @@ interface Version { headline: string; excerpt: string; body: string; status: str
 interface Article { id: string; updatedAt: string; versions: Record<string, Version> }
 
 /**
- * Admin writes invalidate the CDN cache, but Next.js applies `revalidatePath` from a route handler just after the
- * response is sent, so the very next request can still get the previous copy for well under a second (measured on
- * Vercel: stale at 0.16 s, fresh at 0.68 s). Public-visibility checks therefore allow a bounded 5 seconds.
+ * Admin writes expire the cached pages at once, but Vercel's CDN still answers one more request with the previous copy
+ * (`x-vercel-cache: STALE`) while it stores the regenerated page. Measured on preview, 2 s after a write: request 1
+ * REVALIDATED (fresh), request 2 STALE (previous version), request 3 onwards HIT (fresh), whichever client sends them.
+ * So one reader seeing the new page does not mean the next one will. The check loads the page in the browser until it
+ * has the expected status, in the reader's own session and in a brand-new one, bounded at 5 s (observed: under 2 s).
  */
-async function statusOf(page: Page, url: string, expected: number) {
-  // Poll the HTTP status with the reader's own cookies (no rendering), then load the page and require the same status.
-  await expect.poll(async () => (await page.request.get(url)).status(), { timeout: 5_000, intervals: [250, 500, 1_000] }).toBe(expected);
-  expect((await page.goto(url))?.status()).toBe(expected);
+async function reaches(page: Page, url: string, expected: number) {
+  const load = (p: Page) =>
+    expect.poll(async () => (await p.goto(url))?.status(), { message: `${url} -> ${expected}`, timeout: 5_000, intervals: [250, 500, 1_000] }).toBe(expected);
+  await load(page);
+  const fresh = await page.context().browser()!.newContext();
+  try {
+    await load(await fresh.newPage());
+  } finally {
+    await fresh.close();
+  }
 }
 
 function newArticle(id: string, slug: string, headline: string, body: string, bnHeadline?: string): Article {
@@ -88,7 +96,7 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
 
     saved = await api<Article>(page.request, 'setVersionStatus', [id, 'en', 'published']);
     expect(saved.versions.en!.status).toBe('published');
-    await statusOf(pub, url, 200);
+    await reaches(pub, url, 200);
     await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
     await expect(pub.getByText('Safe paragraph')).toBeVisible();
     expect(await pub.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
@@ -116,13 +124,15 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
     await pub.goto(url);
     await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
 
-    // Unpublishing removes it, and republishing brings it straight back.
+    // Unpublishing removes both languages, and republishing brings the story straight back, for a reader who had it open
+    // and for a new one.
     await api(page.request, 'setVersionStatus', [id, 'en', 'draft']);
     await api(page.request, 'setVersionStatus', [id, 'bn', 'draft']);
-    await statusOf(pub, url, 404);
-    await statusOf(pub, `/bn${url}`, 404);
+    await reaches(pub, url, 404);
+    await reaches(pub, `/bn${url}`, 404);
+    await reader.clearCookies();
     await api(page.request, 'setVersionStatus', [id, 'en', 'published']);
-    await statusOf(pub, url, 200);
+    await reaches(pub, url, 200);
     await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
   } finally {
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
@@ -131,21 +141,43 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
   expect(await api<Article | null>(page.request, 'getArticle', [id])).toBeNull();
 });
 
-test('scheduled stories go live at their time without any admin action', async ({ page, browser }) => {
+test('scheduled stories go live at their time, per language, without any admin action', async ({ page, browser }) => {
+  test.setTimeout(120_000);
   await signIn(page);
   const stamp = Date.now();
   const id = `qs${stamp}`;
-  const slug = `qa-scheduled-story-${stamp}`;
+  const url = `/news/news/qa-scheduled-story-${stamp}`;
+  const headline = `QA scheduled ${stamp}`;
+  const bnHeadline = `QA নির্ধারিত ${stamp}`;
   const reader = await browser.newContext();
+  const pub = await reader.newPage();
+  const until = (time: number) => page.waitForTimeout(Math.max(0, time - Date.now()));
   try {
-    await api(page.request, 'saveArticle', [newArticle(id, slug, `QA scheduled ${stamp}`, '<p>Scheduled body</p>'), 'QA create']);
-    const at = new Date(Date.now() + 8_000).toISOString();
-    const scheduled = await api<Article>(page.request, 'setVersionStatus', [id, 'en', 'scheduled', at]);
+    await api(page.request, 'saveArticle', [newArticle(id, `qa-scheduled-story-${stamp}`, headline, '<p>Scheduled body</p>', bnHeadline), 'QA create']);
+    const enAt = Date.now() + 15_000;
+    const bnAt = enAt + 15_000;
+    const scheduled = await api<Article>(page.request, 'setVersionStatus', [id, 'en', 'scheduled', new Date(enAt).toISOString()]);
     expect(scheduled.versions.en!.status).toBe('scheduled');
-    await page.waitForTimeout(10_000);
-    const pub = await reader.newPage();
-    expect((await pub.goto(`/news/news/${slug}`))?.status()).toBe(200);
+    await api(page.request, 'setVersionStatus', [id, 'bn', 'scheduled', new Date(bnAt).toISOString()]);
+
+    // Nothing leaks early, and the early visits leave cached 404s behind...
+    expect((await pub.goto(url))?.status()).toBe(404);
+    expect((await pub.goto(`/bn${url}`))?.status()).toBe(404);
+    await reader.clearCookies();
+
+    // ...which are replaced when the English version's time comes, not when they would have expired a minute later.
+    await until(enAt);
+    await reaches(pub, url, 200);
     await expect(pub.getByText('Scheduled body')).toBeVisible();
+    // The Bangla version keeps its own time: until then, Bangla readers get the English story.
+    await reaches(pub, `/bn${url}`, 200);
+    await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
+    expect(await pub.content()).not.toContain(bnHeadline);
+
+    await until(bnAt);
+    await expect
+      .poll(async () => { await pub.goto(`/bn${url}`); return pub.getByRole('heading', { level: 1 }).textContent(); }, { timeout: 5_000, intervals: [250, 500, 1_000] })
+      .toContain(bnHeadline);
   } finally {
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
     await reader.close();
@@ -198,7 +230,7 @@ test('homepage drafts stay private until the layout is published', async ({ page
   await pub.goto('/').catch(() => undefined);
 });
 
-test('media uploads are stored, served and protected', async ({ page }) => {
+test('media uploads are stored, served and protected, and deleting one reaches every reader', async ({ page, browser }) => {
   await signIn(page);
   // 1x1 transparent PNG.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -208,6 +240,11 @@ test('media uploads are stored, served and protected', async ({ page }) => {
   });
   expect(res.status(), await res.text()).toBe(200);
   const asset = ((await res.json()) as { result: { id: string; src: string; width: number } }).result;
+  const stamp = Date.now();
+  const id = `qm${stamp}`;
+  const url = `/news/news/qa-media-story-${stamp}`;
+  const reader = await browser.newContext();
+  const pub = await reader.newPage();
   try {
     expect(asset.src).toMatch(/^\/media\/up-[a-f0-9-]+\.png$/);
     expect(asset.width).toBe(1);
@@ -215,6 +252,21 @@ test('media uploads are stored, served and protected', async ({ page }) => {
     expect(file.status()).toBe(200);
     expect(file.headers()['content-type']).toBe('image/png');
     expect(Buffer.compare(await file.body(), png)).toBe(0);
+    // Browsers keep the file but check back on every use; shared caches (the CDN) keep nothing.
+    expect(file.headers()['cache-control']).toBe('private, no-cache');
+    const etag = file.headers()['etag']!;
+    expect((await page.request.get(asset.src, { headers: { 'if-none-match': etag } })).status()).toBe(304);
+
+    // A story shows the upload straight from /media, not through the image optimiser, whose CDN copies outlive a deletion.
+    const story = newArticle(id, `qa-media-story-${stamp}`, `QA media story ${stamp}`, '<p>Media body</p>');
+    Object.assign(story, { image: { mediaId: asset.id, src: asset.src, alt: `QA pixel ${stamp}`, caption: '', credit: '' } });
+    await api(page.request, 'saveArticle', [story, 'QA create']);
+    await api(page.request, 'setVersionStatus', [id, 'en', 'published']);
+    await reaches(pub, url, 200);
+    const img = pub.locator(`img[alt="QA pixel ${stamp}"]`).first();
+    await expect(img).toHaveAttribute('src', asset.src);
+    const loadedWidth = () => img.evaluate((el: HTMLImageElement) => (el.complete ? el.naturalWidth : -1));
+    await expect.poll(loadedWidth).toBe(1);
 
     // The stored location cannot be redirected through an edit.
     const edited = await api<{ src: string; alt: string }>(page.request, 'updateMedia', [{ ...asset, src: 'https://evil.example/x.png', alt: 'QA alt' }]);
@@ -227,8 +279,16 @@ test('media uploads are stored, served and protected', async ({ page }) => {
       headers: { origin: new URL(BASE).origin },
     });
     expect(fake.status()).toBe(400);
+
+    // Deleting it reaches a reader who already has it in their browser cache: the next visit no longer shows it.
+    await api(page.request, 'deleteMedia', [asset.id]);
+    await pub.goto(url);
+    await expect.poll(loadedWidth).toBe(0);
+    expect((await pub.goto(asset.src))?.status()).toBe(404);
   } finally {
+    await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
     await api(page.request, 'deleteMedia', [asset.id]).catch(() => undefined);
+    await reader.close();
   }
   expect((await page.request.get(asset.src)).status()).toBe(404);
 });
