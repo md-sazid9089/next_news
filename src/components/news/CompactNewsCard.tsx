@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from '@/components/i18n/LocaleLink';
 import { articleHref } from '@/lib/articles';
+import { isUpload } from '@/lib/uploads';
 import type { Article } from '@/types/article';
 import { PlayIcon } from './PlayIcon';
 import styles from './news.module.css';
@@ -11,7 +12,7 @@ export function CompactNewsCard({ article }: { article: Article }) {
   return (
     <article className={styles.compact}>
       <Link href={href} className={styles.compactThumb} tabIndex={-1} aria-hidden="true">
-        <Image src={article.image.src} alt="" fill sizes="128px" style={{ objectFit: 'cover', objectPosition: article.image.position }} />
+        <Image src={article.image.src} alt="" fill sizes="128px" unoptimized={isUpload(article.image.src)} style={{ objectFit: 'cover', objectPosition: article.image.position }} />
         {article.type === 'video' && <PlayIcon size={24} className={styles.compactPlay} />}
       </Link>
       <h2 className={`headline ${styles.compactTitle}`}>

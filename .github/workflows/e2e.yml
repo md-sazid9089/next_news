@@ -1,0 +1,103 @@
+# Runs the Playwright suite (desktop and mobile) against a Vercel Preview deployment, never production.
+# On a pull request it waits for Vercel to deploy the head commit and tests that preview (the branch URL from the
+# Vercel bot's comment). It can also be started by hand with any preview URL.
+# The admin and backend tests (which write, then delete, QA content in the preview database) run only when the
+# PREVIEW_ADMIN_PATH, PREVIEW_ADMIN_ACCESS_KEY and PREVIEW_ADMIN_SUPER_KEY repository secrets are set; without them
+# they are skipped and the public-site tests still run.
+name: End-to-end tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Preview deployment URL (https://….vercel.app)
+        required: true
+      grep:
+        description: Only run tests whose title matches this (optional)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  statuses: read
+  pull-requests: read
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BASE_URL: ${{ inputs.base_url }}
+      GREP: ${{ inputs.grep }}
+    steps:
+      - name: Find the preview of this commit
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          state=pending
+          for _ in $(seq 1 90); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/statuses" --jq '[.[] | select(.context == "Vercel")][0].state // "pending"')
+            case "$state" in
+              success) break ;;
+              failure | error) echo "The Vercel deployment ended in '$state'."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          [ "$state" = success ] || { echo "Vercel did not deploy $SHA within 15 minutes."; exit 1; }
+          host=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --jq '[.[] | select(.user.login == "vercel[bot]")][0].body // ""' \
+            | head -1 | sed -nE 's/^\[vc\]: #[^:]+:([A-Za-z0-9+\/=]+).*/\1/p' | base64 -d | jq -r '.projects[0].previewUrl // empty')
+          [ -n "$host" ] || { echo "No preview URL in the Vercel comment."; exit 1; }
+          echo "BASE_URL=https://$host" >> "$GITHUB_ENV"
+
+      - name: Refuse anything but a preview deployment
+        run: |
+          echo "Testing $BASE_URL"
+          case "$BASE_URL" in
+            https://*.vercel.app) ;;
+            *) echo "The target must be a https://….vercel.app preview deployment."; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The suite needs only the test runner, not the app's dependencies.
+      - name: Install Playwright
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir e2e && cd e2e
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @playwright/test@1.49.1
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+          cp -r "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/playwright.config.ts" .
+
+      - name: Run the suite
+        working-directory: ${{ runner.temp }}/e2e
+        env:
+          ADMIN_PATH: ${{ secrets.PREVIEW_ADMIN_PATH }}
+          ADMIN_ACCESS_KEY: ${{ secrets.PREVIEW_ADMIN_ACCESS_KEY }}
+          ADMIN_SUPER_KEY: ${{ secrets.PREVIEW_ADMIN_SUPER_KEY }}
+        run: npx playwright test --reporter=list --trace=retain-on-failure ${GREP:+--grep "$GREP"}
+
+      # Failure screenshots and traces of the public pages only: admin traces would record the access keys.
+      - name: Keep failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: |
+            ${{ runner.temp }}/e2e/test-results/
+            !${{ runner.temp }}/e2e/test-results/admin-*/**
+          retention-days: 7
+          if-no-files-found: ignore

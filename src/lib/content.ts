@@ -2,6 +2,7 @@
  * Public content source (server only). Reads published articles and the published
  * homepage layout from the database, or the bundled demo data when none is set up.
  */
+import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { applySchedule, findRows, readDoc } from '@/cms/store';
 import { sanitizeHtml } from '@/cms/sanitize';
@@ -44,6 +45,8 @@ interface Dataset {
   en: Article[];
   bn: Article[];
   home: HomepageConfig | null;
+  /** When the next scheduled version goes live (ms since epoch), if any. */
+  nextGoLive?: number;
 }
 
 /** Newsroom records keep only editable fields; layout extras for demo stories come from the bundle. */
@@ -101,8 +104,15 @@ async function loadFromDatabase(): Promise<Dataset> {
   const en: Article[] = [];
   const bn: Article[] = [];
   const used = new Set<string>();
+  const now = Date.now();
+  let nextGoLive: number | undefined;
   for (const row of rows) {
-    const record = applySchedule(row.data as AdminArticle);
+    const record = applySchedule(row.data as AdminArticle, now);
+    for (const version of Object.values(record.versions)) {
+      // Still scheduled after `applySchedule`, so its time is in the future.
+      const at = version?.status === 'scheduled' && version.scheduledFor ? new Date(version.scheduledFor).getTime() : NaN;
+      if (at && (!nextGoLive || at < nextGoLive)) nextGoLive = at;
+    }
     // Both languages share one URL slug so the language switch lands on the same story.
     let slug = record.versions.en?.seo.slug || record.versions.bn?.seo.slug || record.id.toLowerCase();
     if (used.has(slug)) slug = `${slug}-${record.id.toLowerCase()}`;
@@ -112,7 +122,21 @@ async function loadFromDatabase(): Promise<Dataset> {
     const bangla = toArticle(record, 'bn', slug) ?? english;
     if (bangla) bn.push(bangla);
   }
-  return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home };
+  return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home, nextGoLive };
+}
+
+/** How long public pages are cached (the `revalidate` of the `[locale]` routes). */
+const PAGE_TTL_SECONDS = 60;
+
+/**
+ * Scheduled stories go live with no admin write to invalidate the cache, so a page rendered shortly before a go-live is
+ * cached only until that moment: `unstable_cache` with a `revalidate` shortens the cache lifetime of the page being
+ * rendered. The first request after the go-live refreshes the page instead of it waiting out the full lifetime.
+ */
+async function expireAt(time: number | undefined) {
+  const seconds = time ? Math.ceil((time - Date.now()) / 1000) : Infinity;
+  if (seconds >= PAGE_TTL_SECONDS) return;
+  await unstable_cache(async () => time, ['tnn-next-go-live', String(time)], { revalidate: Math.max(1, seconds) })();
 }
 
 let memo: { at: number; data: Promise<Dataset> } | null = null;
@@ -180,6 +204,7 @@ function buildHome(config: HomepageConfig | null, locale: Locale, list: Article[
 
 export const getContent = cache(async (locale: Locale) => {
   const data = await loadDataset();
+  await expireAt(data.nextGoLive);
   const list = data[locale];
   const byId = new Map(list.map((a) => [a.id, a]));
   const english = new Map(data.en.map((a) => [a.id, a]));
