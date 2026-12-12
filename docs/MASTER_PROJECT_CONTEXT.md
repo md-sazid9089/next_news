@@ -155,3 +155,11 @@ The command took about 16 s, including container start. Afterwards `seed-e2e` re
 - Activation does not need the release merge: `main` already has the Phase 1 code and schema. The release PR comes after the owner confirms enrollment.
 - Preview performance (Playwright, 2 runs each): desktop `/` LCP 1.08–1.30 s, CLS 0; `/bn` LCP 1.47–1.51 s, CLS 0.019. Mobile (Pixel 7 emulation) `/` LCP 0.90–1.05 s, CLS 0; `/bn` LCP 1.35–1.78 s, CLS 0.
 - 12 Dec 2026, owner-approved: production now runs `STAFF_AUTH_MODE=transition` (redeploy of the same `main` code, `4sytzto90`; rollback target `oaot0u3jn`, or set `legacy` and redeploy). Staff key gate is the default, the shared-key login still works at the private path with `?legacy=1`. One production Staff Access Key was created and the owner invitation is pending (single use, 24 h). Email stays disabled in production. Next: owner enrolls, confirms, then the release PR and the switch to `staff`.
+
+## 16. Neon transfer incident (12 Dec 2026)
+
+- The free `next_news` Neon project (production + old preview branch) reached 5.08 / 5 GB public transfer for December (resets 1 Jan). Old preview branch 4.48 GB, production 0.60 GB. Not suspended at the time.
+- Cause: every newsroom request and every public render read the whole `records` article set (~0.6 MB with 102 stories, more with accumulated QA stories), the Review Queue repeated it every 3 s, and full E2E runs multiplied it.
+- Fix 1: the preview of `claude/project-thread-zgieze` now uses its own free Neon project `next-news-preview` (separate 5 GB allowance; demo seed + preview test accounts; no production data or secrets). Other old feature-branch previews still point at the old preview branch.
+- Fix 2: `findRows` reuses unchanged rows in memory after a two-row freshness check (row count + newest `updatedAt`), so an unchanged read costs well under 1 KB instead of ~0.6 MB; writes always read fresh inside their transaction. Review Queue polls every 10–60 s and pauses in hidden tabs.
+- Full E2E runs only against the isolated preview; never against production.
