@@ -1,28 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { ADMIN, BASE, LEGACY_MODE, STAFF_MODE, signIn } from './auth';
 
 /**
  * Database-backed newsroom tests: persistence, publishing rules, sanitising,
  * scheduling, conflicts and media. They write data, so they refuse to run against
  * the production site, and they clean up what they create.
  */
-const ADMIN = process.env.ADMIN_PATH ?? '/newsroom-desk-dev';
-const KEY1 = process.env.ADMIN_ACCESS_KEY;
-const KEY2 = process.env.ADMIN_SUPER_KEY;
-const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
 
-test.skip(!KEY1 || !KEY2, 'Set ADMIN_ACCESS_KEY and ADMIN_SUPER_KEY to run backend tests');
+test.skip(!LEGACY_MODE && !STAFF_MODE, 'Set ADMIN_ACCESS_KEY/ADMIN_SUPER_KEY (legacy) or the E2E_STAFF_* variables (staff) to run backend tests');
 test.skip(/nextnews\.online/i.test(BASE), 'Backend tests write data and never run against production');
 test.describe.configure({ mode: 'serial' });
-
-async function signIn(page: Page) {
-  await page.goto(ADMIN);
-  await page.fill('#admin-key', KEY1!);
-  await page.getByRole('button', { name: 'Verify access key' }).click();
-  await expect(page.getByRole('heading', { name: 'Confirm Super Admin access' })).toBeVisible();
-  await page.fill('#admin-key', KEY2!);
-  await page.getByRole('button', { name: 'Open console' }).click();
-  await page.waitForURL(`**${ADMIN}/dashboard`);
-}
 
 async function api<T = unknown>(request: APIRequestContext, method: string, args: unknown[], expectStatus = 200): Promise<T> {
   const res = await request.post(`${ADMIN}/api/content`, { data: { method, args }, headers: { origin: new URL(BASE).origin } });
