@@ -55,7 +55,7 @@ Design and dependency choices are in [PHASE_1_ARCHITECTURE.md](PHASE_1_ARCHITECT
 | CI end-to-end on PR #5 and #6 | Passed |
 | Emergency recovery drill on preview | **Not yet run** |
 
-Resend: the domain `auth.nextnews.online` was added in Resend and its DKIM, SPF (CNAME) and DMARC records are live at Hostinger. The API keys still have to be pasted into Vercel by the owner, so no real delivery is claimed yet.
+Resend: the domain `auth.nextnews.online` was added in Resend and its DKIM, SPF (CNAME) and DMARC records are live at Hostinger. The domain is **verified** in Resend. The preview sending key is in Vercel, and a real test email from `security@auth.nextnews.online` was **delivered** to technicalteam.nextnews@gmail.com on 12 Dec (Resend events: sent, delivered). The production key is still to be added.
 
 ## 5. Deployments
 

@@ -60,8 +60,7 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 - Cloudinary usage panel (`usage()` exists but is not shown in the UI).
 - Performance measurements.
 - Preview emergency recovery drill.
-- Real email delivery test.
-- New Playwright specs for Phases 2 and 3.
+- - New Playwright specs for Phases 2 and 3.
 
 ## 6. Environment variable names (values only in Vercel / git-ignored `.env*.local`)
 
@@ -77,7 +76,7 @@ Preview variables are scoped to the git branch. `claude/project-thread-zgieze` h
 
 ## 8. Blockers and owner actions
 
-1. Resend API keys: paste into Vercel with `vercel env add RESEND_API_KEY preview claude/project-thread-zgieze` and `... production`. The domain is added, and the DNS records are live at Hostinger.
+1. Resend production key: `vercel env add RESEND_API_KEY production`. The preview key is in. On 12 Dec the domain was verified and a real test email from security@auth.nextnews.online was delivered to the technical inbox (Resend email id 01a269d5…, events sent and delivered).
 2. Cloudinary API key and secret: `vercel env add CLOUDINARY_API_KEY preview claude/project-thread-zgieze`, then the same for `CLOUDINARY_API_SECRET`. Use separate credentials for production.
 3. Owner activation (production Super Admin): see `PHASE_1_IMPLEMENTATION_REPORT.md` §8.
 
