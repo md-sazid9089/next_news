@@ -37,6 +37,14 @@ Staff authentication (Phase 1) adds these. Every value is server-only, and previ
 | `EMAIL_ALLOWED_RECIPIENTS` | Previews only: the only addresses that may receive real email. |
 | `E2E_MAILBOX_SECRET` | Previews only: protects the test mailbox endpoint. It is ignored in production. |
 
+Cloudinary media (Phase 3) adds these. Without all three, uploads fall back to the old Postgres storage.
+
+| Variable | Notes |
+|---|---|
+| `CLOUDINARY_CLOUD_NAME` | Not secret (`NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` is also accepted). |
+| `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Server-only. The secret signs upload tickets and delivery URLs and never reaches the browser. |
+| `CLOUDINARY_FOLDER` | Optional. Defaults to `tnn/preview` or `tnn/production` from `VERCEL_ENV`, so previews never write to production's folder. |
+
 Add these with `vercel env add NAME production` (or `preview <branch>`) and type or pipe the value on standard input; never pass a secret as a command-line argument. Secrets are trimmed, so a trailing newline does no harm.
 
 The local copies of these values are in git-ignored files:

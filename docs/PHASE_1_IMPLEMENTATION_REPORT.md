@@ -47,7 +47,15 @@ Design and dependency choices are in [PHASE_1_ARCHITECTURE.md](PHASE_1_ARCHITECT
 
 ## 4. Verification
 
-RESULTS_PLACEHOLDER
+| Check | Result (12 Dec 2026) |
+|---|---|
+| Unit tests (`pnpm test:unit`) | 28/28 passed (including Phase 2 RBAC and Phase 3 Cloudinary signing) |
+| Typecheck and lint | Clean |
+| Staff-auth Playwright on preview (earlier session) | 22 passed, 2 legitimate skips |
+| CI end-to-end on PR #5 and #6 | Passed |
+| Emergency recovery drill on preview | **Not yet run** |
+
+Resend: the domain `auth.nextnews.online` was added in Resend and its DKIM, SPF (CNAME) and DMARC records are live at Hostinger. The API keys still have to be pasted into Vercel by the owner, so no real delivery is claimed yet.
 
 ## 5. Deployments
 
