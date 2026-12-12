@@ -46,10 +46,11 @@ export function readStaffConfig(env: Env = process.env): StaffConfig {
   const mode: StaffAuthMode = rawMode === 'staff' || rawMode === 'transition' ? rawMode : 'legacy';
   if (!['legacy', 'transition', 'staff'].includes(rawMode)) problems.push('STAFF_AUTH_MODE must be legacy, transition or staff');
 
-  const pepper = env.STAFF_KEY_PEPPER ?? '';
+  // Secrets are trimmed: a stray CR or newline from an env file would otherwise silently change every digest.
+  const pepper = (env.STAFF_KEY_PEPPER ?? '').trim();
   if (pepper.length < 32) problems.push('STAFF_KEY_PEPPER must be at least 32 characters');
 
-  const mfaKey = env.MFA_ENCRYPTION_KEY ?? '';
+  const mfaKey = (env.MFA_ENCRYPTION_KEY ?? '').trim();
   if (Buffer.from(mfaKey, 'base64').length !== 32) problems.push('MFA_ENCRYPTION_KEY must be 32 bytes, base64-encoded');
 
   let origin = '';
@@ -86,7 +87,7 @@ export function readStaffConfig(env: Env = process.env): StaffConfig {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 
-  const mailboxSecret = env.E2E_MAILBOX_SECRET ?? '';
+  const mailboxSecret = (env.E2E_MAILBOX_SECRET ?? '').trim();
   const ownerEmail = (env.OWNER_EMAIL ?? '').trim().toLowerCase();
 
   const ready = pepper.length >= 32 && Buffer.from(mfaKey, 'base64').length === 32 && origin !== '';

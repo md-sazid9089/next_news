@@ -24,11 +24,14 @@ import {
  */
 test.skip(!STAFF_MODE || !MAILBOX_SECRET, 'Set the E2E_STAFF_* variables and E2E_MAILBOX_SECRET (preview with seeded test accounts)');
 test.skip(/nextnews\.online/i.test(BASE), 'Staff-auth tests create accounts and never run against production');
-test.describe.configure({ mode: 'serial' });
+// Several tests sign in two or three accounts through the full gate → password → TOTP flow on a cold deployment.
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 const origin = new URL(BASE).origin;
 const post = (page: Page, path: string, data: unknown) => page.request.post(path, { data, headers: { origin } });
 const content = (page: Page, method: string, args: unknown[] = []) => post(page, `${ADMIN}/api/content`, { method, args });
+/** The page's own notices; Next.js also renders an empty role=alert route announcer. */
+const notice = (page: Page) => page.locator('[role="alert"]:not(#__next-route-announcer__)');
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -92,13 +95,21 @@ test.describe('gate and public surface', () => {
     await enterStaffKey(page);
     await page.fill('#staff-email', ACCOUNTS.journalist.email);
     await page.fill('#staff-password', 'not the right password at all');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    const first = await page.getByRole('alert').innerText();
+    const answer = async () => {
+      const response = page.waitForResponse((r) => r.url().endsWith('/api/auth/signin'));
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      const result = await response;
+      await expect(notice(page)).toContainText('Email or password is incorrect.');
+      return { status: result.status(), body: await result.json(), text: (await notice(page).innerText()).replace(/\d+ attempts?/, '') };
+    };
+    const known = await answer();
     await page.fill('#staff-email', `nobody@${EMAIL_DOMAIN}`);
     await page.fill('#staff-password', 'not the right password at all');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('alert')).toContainText('Email or password is incorrect.');
-    expect(first.replace(/\d+ attempts?/, '')).toBe((await page.getByRole('alert').innerText()).replace(/\d+ attempts?/, ''));
+    const unknown = await answer();
+    expect(unknown.status).toBe(known.status);
+    expect(Object.keys(unknown.body).sort()).toEqual(Object.keys(known.body).sort());
+    expect(unknown.body.error).toBe(known.body.error);
+    expect(unknown.text).toBe(known.text);
     const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
     expect(storage).not.toContain(STAFF_KEY);
     expect(storage).not.toContain('not the right password');
@@ -210,6 +221,8 @@ test.describe('recovery and onboarding', () => {
     await device.page.fill('#confirm-password', newPassword);
     await device.page.getByRole('button', { name: 'Save new password' }).click();
     await expect(device.page.getByRole('heading', { name: 'Password updated' })).toBeVisible();
+    // A real page load (the address already matches the link apart from the fragment, which would not reload).
+    await device.page.goto('about:blank');
     await device.page.goto(link);
     await expect(device.page.getByRole('heading', { name: 'This link can’t be used' })).toBeVisible();
     await device.context.close();
@@ -257,7 +270,7 @@ test.describe('recovery and onboarding', () => {
     await invitee.page.fill('#confirm-password', password);
     await invitee.page.fill('#invite-staff-key', 'tnn-WRONG0-WRONG0-WRONG0-WRONG0-WR');
     await invitee.page.getByRole('button', { name: 'Create my account' }).click();
-    await expect(invitee.page.getByRole('alert')).toContainText('Staff Access Key was not accepted');
+    await expect(notice(invitee.page)).toContainText('Staff Access Key was not accepted');
     await invitee.page.fill('#invite-staff-key', STAFF_KEY);
     await invitee.page.getByRole('button', { name: 'Create my account' }).click();
     await expect(invitee.page.getByRole('heading', { name: 'Account ready' })).toBeVisible();
@@ -273,8 +286,8 @@ test.describe('recovery and onboarding', () => {
     const secret = (await invitee.page.getByTestId('totp-secret').innerText()).replace(/\s/g, '');
     await invitee.page.fill('#enroll-code', totpAt(secret, Math.floor(Date.now() / 30_000)));
     await invitee.page.getByRole('button', { name: 'Turn on two-step verification' }).click();
+    await expect(invitee.page.getByTestId('recovery-codes').locator('code')).toHaveCount(10);
     const codes = (await invitee.page.getByTestId('recovery-codes').locator('code').allInnerTexts()).map((c) => c.trim());
-    expect(codes).toHaveLength(10);
     await expect(invitee.page.getByRole('button', { name: 'Continue to the newsroom' })).toBeDisabled();
     await invitee.page.getByLabel('I have stored these recovery codes somewhere safe').check();
     await invitee.page.getByRole('button', { name: 'Continue to the newsroom' }).click();
@@ -297,7 +310,7 @@ test.describe('recovery and onboarding', () => {
         await invitee.page.waitForURL(`**${ADMIN}/dashboard`);
         await invitee.context.clearCookies();
       } else {
-        await expect(invitee.page.getByRole('alert')).toContainText('was not accepted');
+        await expect(notice(invitee.page)).toContainText('was not accepted');
       }
     }
     await invitee.context.close();

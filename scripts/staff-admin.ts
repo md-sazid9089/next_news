@@ -11,9 +11,12 @@
  *   create-key --name N                      Emergency Staff Access Key (e.g. every key was revoked). Printed once.
  *   seed-e2e                                 Preview only: deterministic test accounts for automated tests.
  *
- * --print-link prints the activation/reset link instead of relying on email (for an owner running this personally when
- * email is not yet configured). Never paste its output into chats or tickets.
+ * --link-file PATH writes the activation/reset link to a new file readable only by you, instead of relying on email
+ * (for an owner running this personally while email is not configured). Open the file, copy the link into a browser,
+ * use the link, then delete the file. --print-link prints it to the terminal instead. Never paste either into chats,
+ * tickets or AI assistants: the link is a single-use credential for the account.
  */
+import { writeFileSync } from 'node:fs';
 import { audit } from '../src/staff/audit';
 import { isProductionDeployment, staffConfig } from '../src/staff/config';
 import { tokenDigest, randomToken } from '../src/staff/crypto';
@@ -34,6 +37,21 @@ function option(name: string): string | undefined {
   return process.env[`STAFF_${name.toUpperCase().replace(/-/g, '_')}`];
 }
 const printLink = argv.includes('--print-link') || process.env.STAFF_PRINT_LINK === '1';
+const linkFile = option('link-file');
+
+/** Hands a single-use link to the operator: a new private file (never overwritten), or the terminal. */
+function deliverLink(label: string, link: string, note = ''): boolean {
+  if (linkFile) {
+    writeFileSync(linkFile, `${label}\n${link}\n${note ? `${note}\n` : ''}Delete this file after using the link.\n`, { flag: 'wx', mode: 0o600 });
+    console.log(`${label.replace(/:$/, '')} written to ${linkFile}. Open it yourself; do not share it.`);
+    return true;
+  }
+  if (printLink) {
+    console.log(`${label}\n${link}${note ? `\n${note}` : ''}`);
+    return true;
+  }
+  return false;
+}
 
 function fail(message: string): never {
   console.error(`staff-admin: ${message}`);
@@ -58,12 +76,9 @@ async function bootstrapOwner() {
   const name = (option('name') ?? 'Technical Team').trim();
   if (!email) fail('give --email (or set OWNER_EMAIL)');
   const invite = await createBootstrapInvite(email, name);
-  if (printLink) {
-    console.log(`Activation link (single use, 24 hours):\n${accountLink('invite', invite.token)}`);
-    return;
-  }
+  if (deliverLink('Activation link (single use, 24 hours):', accountLink('invite', invite.token))) return;
   const sent = await sendSecurityEmail(invite.email, { invite: true, targetId: invite.userId });
-  console.log(sent ? `Activation email sent to the owner address (${config.email.transport}).` : 'The activation email could not be sent. Configure email, or rerun with --print-link.');
+  console.log(sent ? `Activation email sent to the owner address (${config.email.transport}).` : 'The activation email could not be sent. Configure email, or rerun with --link-file.');
 }
 
 async function recoverOwner() {
@@ -86,12 +101,9 @@ async function recoverOwner() {
   });
   if (!result) fail('no active Super Admin with that email address');
   const link = accountLink('reset', result.token);
-  if (printLink) {
-    console.log(`Reset link (single use, 15 minutes):\n${link}\nTwo-step verification was cleared; set it up again at the next sign-in.`);
-    return;
-  }
+  if (deliverLink('Reset link (single use, 15 minutes):', link, 'Two-step verification was cleared; set it up again at the next sign-in.')) return;
   const sent = await sendSecurityEmail(resetEmail(email, result.user.name, link), { targetId: result.user.id });
-  console.log(sent ? 'Recovery email sent. Two-step verification was cleared and every session signed out.' : 'The recovery email could not be sent. Rerun with --print-link.');
+  console.log(sent ? 'Recovery email sent. Two-step verification was cleared and every session signed out.' : 'The recovery email could not be sent. Rerun with --link-file.');
 }
 
 async function createKey() {
@@ -117,6 +129,8 @@ async function seedE2e() {
   const hash = await hashPassword(password);
   await tx(async (client) => {
     await client.query(`INSERT INTO staff_auth.access_keys (name, digest) VALUES ('E2E test key', $1) ON CONFLICT (digest) DO NOTHING`, [keyDigest(key)]);
+    // Retire earlier test keys (for example after the test key or the pepper changed).
+    await client.query(`UPDATE staff_auth.access_keys SET revoked_at = now() WHERE name = 'E2E test key' AND digest <> $1 AND revoked_at IS NULL`, [keyDigest(key)]);
     const accounts = [
       { email: `e2e-super@${domain}`, name: 'E2E Super Admin', role: 'SUPER_ADMIN', totp: secrets.SUPER_ADMIN },
       { email: `e2e-editor@${domain}`, name: 'E2E Editor', role: 'EDITOR', totp: secrets.EDITOR },

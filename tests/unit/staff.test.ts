@@ -197,6 +197,13 @@ describe('configuration', () => {
     assert.equal(broken.problems.length >= 3, true);
   });
 
+  it('ignores stray whitespace around secrets, such as a CR from a CRLF env file', () => {
+    const clean = readStaffConfig({ ...base });
+    const crlf = readStaffConfig({ ...base, STAFF_KEY_PEPPER: `${base.STAFF_KEY_PEPPER}\r`, MFA_ENCRYPTION_KEY: `${KEY}\r\n` });
+    assert.equal(crlf.pepper, clean.pepper);
+    assert.equal(crlf.mfaKey, clean.mfaKey);
+  });
+
   it('uses the platform branch URL on previews only', () => {
     const preview = readStaffConfig({ STAFF_KEY_PEPPER: 'p'.repeat(40), MFA_ENCRYPTION_KEY: KEY, VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' });
     assert.equal(preview.origin, 'https://app-git-x.vercel.app');
