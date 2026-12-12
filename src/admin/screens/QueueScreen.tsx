@@ -40,10 +40,10 @@ export function QueueScreen() {
   const { setData } = queue;
   const lastJson = useRef('');
 
-  // Near-real-time review queue without a socket service: poll every 3 s while the tab is visible and the
-  // queue keeps changing, slow down to 15 s when nothing changes, and stop while the tab is hidden.
+  // Near-real-time review queue without a socket service: poll every 10 s while the tab is visible and the
+  // queue keeps changing, slow down to 60 s when nothing changes, and stop while the tab is hidden.
   useEffect(() => {
-    let delay = 3000;
+    let delay = 10_000;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const tick = async () => {
@@ -55,14 +55,14 @@ export function QueueScreen() {
           if (json !== lastJson.current) {
             lastJson.current = json;
             setData(fresh);
-            delay = 3000;
-          } else delay = Math.min(15_000, delay + 3000);
-        } catch { delay = 15_000; }
+            delay = 10_000;
+          } else delay = Math.min(60_000, delay + 10_000);
+        } catch { delay = 60_000; }
       }
       if (!stopped) timer = setTimeout(tick, delay);
     };
     timer = setTimeout(tick, delay);
-    const wake = () => { if (document.visibilityState === 'visible') { delay = 3000; clearTimeout(timer); timer = setTimeout(tick, 0); } };
+    const wake = () => { if (document.visibilityState === 'visible') { delay = 10_000; clearTimeout(timer); timer = setTimeout(tick, 0); } };
     document.addEventListener('visibilitychange', wake);
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
   }, [setData]);
