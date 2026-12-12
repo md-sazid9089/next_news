@@ -32,7 +32,7 @@ export function FramingTool({ src, alt, focal, crop, canCrop, onChange }: Props)
   const [draft, setDraft] = useState<CropBox | null>(null);
 
   // The whole image (not the current crop), through the staff route for Cloudinary assets.
-  const full = src.startsWith('/img/') ? `${staffImageSrc(src.replace(/\/[^/]+$/, '/w1200'))}?uncropped` : staffImageSrc(src);
+  const full = src.startsWith('/img/') ? `${staffImageSrc(src.replace(/\/[^/]+$/, '/w1200'))}?view=full` : staffImageSrc(src);
 
   const at = (e: PointerEvent) => {
     const r = box.current!.getBoundingClientRect();

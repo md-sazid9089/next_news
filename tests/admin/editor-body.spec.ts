@@ -210,7 +210,7 @@ test('crop, focal point, Bangla alt text and caption reach readers; usage panel 
   const served = await editor.request.get(location);
   expect(served.status()).toBe(200);
   expect(served.headers()['content-type']).toContain('image/jpeg');
-  const uncropped = await editor.request.get(`${ADMIN}/api/img/${asset.id}/w480?uncropped`, { maxRedirects: 0 });
+  const uncropped = await editor.request.get(`${ADMIN}/api/img/${asset.id}/w480?view=full`, { maxRedirects: 0 });
   expect(uncropped.headers()['location']).not.toContain('c_crop');
 
   // Featured image with Bangla text, on an article that now has both languages.
