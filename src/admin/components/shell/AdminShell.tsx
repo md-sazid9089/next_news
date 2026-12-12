@@ -10,6 +10,7 @@ import { AdminProvider, useAdmin, type ConsolePrincipal } from './AdminContext';
 import { AdminLink } from './AdminLink';
 import { NAV_GROUPS, activeNav, navPermission } from './nav';
 import styles from './shell.module.css';
+import { brand } from '@/config/brand';
 
 export function AdminShell({ basePath, principal, children }: { basePath: string; principal: ConsolePrincipal; children: ReactNode }) {
   // Set during render so it is in place before any screen's data effect runs.
@@ -49,7 +50,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
       <a href="#admin-main" className={styles.skip}>Skip to content</a>
       <aside className={`${styles.sidebar} ${open ? styles.sidebarOpen : ''}`} id="admin-sidebar" aria-label="Admin navigation">
         <div className={styles.brand}>
-          <AdminLink to="/dashboard" className={styles.wordmark}>The Next News</AdminLink>
+          <AdminLink to="/dashboard" className={styles.wordmark}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand asset with fixed intrinsic size. */}
+            <img className={styles.logo} src={brand.logo.wordmarkLight} alt="The Next News" width={1200} height={235} />
+          </AdminLink>
           <span className={styles.brandSub}>Newsroom Console</span>
           <button type="button" className={styles.closeNav} onClick={() => setOpen(false)} aria-label="Close navigation">
             <X size={18} aria-hidden />
