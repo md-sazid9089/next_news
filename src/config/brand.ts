@@ -25,6 +25,8 @@ export const brand = {
     /** Custom blackletter wordmark (1200x236, transparent). Dark ink for light backgrounds, light ink for dark ones. */
     wordmarkDark: '/branding/tnn-logo-dark.png',
     wordmarkLight: '/branding/tnn-logo-light.png',
+    /** 2400x470 white wordmark for the oversized footer on wide / high-DPI screens. */
+    wordmarkLightLarge: '/branding/tnn-logo-light-2400.png',
     icon192: '/branding/icon-192.png',
     icon512: '/branding/icon-512.png',
     appleTouchIcon: '/branding/apple-touch-icon.png',

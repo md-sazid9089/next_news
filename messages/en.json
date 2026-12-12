@@ -124,5 +124,18 @@
   "ad.ad-campaign": "Demo campaign: 16 days against gender-based violence",
   "ad.ad-multimedia": "Next Multimedia — watch video reports",
   "expandSection": "Expand {{name}}",
-  "collapseSection": "Collapse {{name}}"
+  "collapseSection": "Collapse {{name}}",
+  "footerExplore": "Explore",
+  "footerPublication": "The Publication",
+  "footerSocial": "Social",
+  "footerUtilities": "Utilities",
+  "footerLegal": "Legal",
+  "latestNews": "Latest News",
+  "backToTop": "Back to top",
+  "footerBangladesh": "Bangladesh",
+  "footerWorld": "World",
+  "footerPolitics": "Politics",
+  "footerBusiness": "Business",
+  "footerSports": "Sports",
+  "footerAdvertise": "Advertise"
 }

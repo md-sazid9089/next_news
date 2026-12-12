@@ -1,71 +1,128 @@
 import { brand } from '@/config/brand';
-import { Facebook, Instagram, Linkedin, Twitter, Youtube } from 'lucide-react';
+import { ArrowUp, Facebook, Instagram, Twitter, Youtube } from 'lucide-react';
 import LocaleLink from '@/components/i18n/LocaleLink';
+import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
 import { getStaticPage } from '@/data/staticPages';
 import { localizeStaticPage } from '@/i18n/content';
 import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
-import { footerLinks } from './footerLinks';
-import { Wordmark } from './Wordmark';
 import styles from './Footer.module.css';
 
-function PinterestGlyph() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M11 7.5c2.8-.6 5 1 5 3.4 0 2.3-1.5 4-3.4 4-.9 0-1.6-.5-1.8-1.1L10 19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
+/** Intrinsic size of the large white wordmark (tnn-logo-light-2400.png); the 1200px file has the same ratio. */
+const WORDMARK_W = 2400;
+const WORDMARK_H = 470;
 
+// Only routes that exist. Editorial Policy and Terms of Use have no page yet, so they are not linked.
+const explore = [
+  { key: 'latestNews', href: '/todays-news' },
+  { key: 'footerBangladesh', href: '/news/bangladesh' },
+  { key: 'footerWorld', href: '/news/world' },
+  { key: 'footerPolitics', href: '/news/politics' },
+  { key: 'footerBusiness', href: '/business' },
+  { key: 'footerSports', href: '/sports' },
+];
+const publication = [
+  { slug: 'about-us' },
+  { slug: 'contact-us' },
+  { slug: 'advertisement', key: 'footerAdvertise' },
+  { slug: 'archive' },
+];
+const legal = ['privacy-policy', 'comment-policy'];
+
+// The same profile URLs the previous footer used (brand.social); swap them in brand.ts once official accounts exist.
 const social = [
-  { label: 'Facebook', href: brand.social.facebook, icon: <Facebook size={18} /> },
-  { label: 'YouTube', href: brand.social.youtube, icon: <Youtube size={18} /> },
-  { label: 'X (Twitter)', href: brand.social.x, icon: <Twitter size={18} /> },
-  { label: 'Pinterest', href: brand.social.pinterest, icon: <PinterestGlyph /> },
-  { label: 'LinkedIn', href: brand.social.linkedin, icon: <Linkedin size={18} /> },
-  { label: 'Instagram', href: brand.social.instagram, icon: <Instagram size={18} /> },
+  { label: 'Facebook', href: brand.social.facebook, Icon: Facebook },
+  { label: 'YouTube', href: brand.social.youtube, Icon: Youtube },
+  { label: 'Instagram', href: brand.social.instagram, Icon: Instagram },
+  { label: 'X / Twitter', href: brand.social.x, Icon: Twitter },
 ];
 
-function footerLabel(href: string, locale: Locale): string {
-  const slug = href.replace(/^\//, '');
+function pageTitle(slug: string, locale: Locale): string {
   const page = getStaticPage(slug);
-  return page ? localizeStaticPage(page, locale).title : href;
+  return page ? localizeStaticPage(page, locale).title : slug;
 }
 
+/** Design D footer: charcoal, four link columns, an oversized white wordmark, then legal links. Server-rendered, no data queries. */
 export function Footer({ locale = 'en' }: { locale?: Locale }) {
+  const year = new Date().getFullYear();
+  const isBn = locale === 'bn';
   return (
     <footer className={styles.footer}>
       <div className="container">
-        <div className={styles.top}>
-          <Wordmark size="footer" />
-          <div className={styles.follow}>
-            <span className={styles.followLabel}>{t(locale, 'followUs')}</span>
-            <ul className={styles.social}>
-              {social.map((s) => (
-                <li key={s.label}>
-                  <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={t(locale, 'externalDemoLink', { label: s.label })}>
-                    {s.icon}
+        <span className={styles.accent} aria-hidden="true" />
+        <nav className={styles.columns} aria-label={t(locale, 'footerNav')}>
+          <section className={styles.col}>
+            <h2 className={styles.heading}>{t(locale, 'footerExplore')}</h2>
+            <ul className={styles.list}>
+              {explore.map((l) => (
+                <li key={l.href}><LocaleLink href={l.href}>{t(locale, l.key)}</LocaleLink></li>
+              ))}
+            </ul>
+          </section>
+          <section className={styles.col}>
+            <h2 className={styles.heading}>{t(locale, 'footerPublication')}</h2>
+            <ul className={styles.list}>
+              {publication.map((l) => (
+                <li key={l.slug}><LocaleLink href={`/${l.slug}`}>{l.key ? t(locale, l.key) : pageTitle(l.slug, locale)}</LocaleLink></li>
+              ))}
+            </ul>
+          </section>
+          <section className={styles.col}>
+            <h2 className={styles.heading}>{t(locale, 'footerSocial')}</h2>
+            <ul className={styles.list}>
+              {social.map(({ label, href, Icon }) => (
+                <li key={label}>
+                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t(locale, 'externalDemoLink', { label })}>
+                    <Icon size={16} aria-hidden="true" className={styles.icon} />
+                    <span>{label}</span>
                   </a>
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
+          <section className={`${styles.col} ${styles.utilities}`}>
+            <h2 className={styles.heading}>{t(locale, 'footerUtilities')}</h2>
+            <ul className={styles.list}>
+              <li>
+                <a href="#top" className={styles.backToTop}>
+                  {t(locale, 'backToTop')} <ArrowUp size={16} aria-hidden="true" />
+                </a>
+              </li>
+              <li className={styles.language}>
+                <span aria-current="true" lang={locale}>{isBn ? 'বাংলা' : 'English'}</span>
+                <span aria-hidden="true" className={styles.sep}>|</span>
+                <LanguageSwitch />
+              </li>
+            </ul>
+          </section>
+        </nav>
+
+        <div className={styles.brand}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset with intrinsic size (no CLS). */}
+          <img
+            className={styles.wordmark}
+            src={brand.logo.wordmarkLight}
+            srcSet={`${brand.logo.wordmarkLight} 1200w, ${brand.logo.wordmarkLightLarge} 2400w`}
+            sizes="(min-width: 1440px) 1200px, 92vw"
+            width={WORDMARK_W}
+            height={WORDMARK_H}
+            alt={brand.name}
+            loading="lazy"
+            decoding="async"
+          />
+          <p className={styles.tagline}>{brand.tagline}</p>
         </div>
-        <nav aria-label={t(locale, 'footerNav')}>
-          <ul className={styles.links}>
-            {footerLinks.map((l) => (
-              <li key={l.href}><LocaleLink href={l.href}>{footerLabel(l.href, locale)}</LocaleLink></li>
+
+        <div className={styles.legal}>
+          <div className={styles.legalText}>
+            <p className={styles.copyright}>© {year} {brand.name} <span aria-hidden="true">·</span> {t(locale, 'credit')}</p>
+            <p className={styles.notice}>{brand.name} {t(locale, 'footerNotice')}</p>
+          </div>
+          <ul className={styles.legalLinks} aria-label={t(locale, 'footerLegal')}>
+            {legal.map((slug) => (
+              <li key={slug}><LocaleLink href={`/${slug}`}>{pageTitle(slug, locale)}</LocaleLink></li>
             ))}
           </ul>
-        </nav>
-        <div className={styles.copyright}>
-          <p className={styles.credit}>
-            © 2026 {brand.name} <span aria-hidden="true">|</span> {t(locale, 'credit')}
-          </p>
-          <p className={styles.notice}>
-            {brand.name} {t(locale, 'footerNotice')}
-          </p>
         </div>
       </div>
     </footer>
