@@ -224,7 +224,8 @@ test('crop, focal point, Bangla alt text and caption reach readers; usage panel 
   await expect.poll(async () => (await page.goto(`/bn${publicPath}`, { waitUntil: 'commit' }))?.status(), { timeout: 15_000 }).toBe(200);
   await expect(page.locator('img[alt="কিউএ ক্যাম্পাস"]').first()).toBeVisible();
   await expect(page.getByText('বাংলা ক্যাপশন').first()).toBeVisible();
-  await page.goto(publicPath);
+  // /en sets the English preference again (visiting the Bangla page made Bangla the remembered language).
+  await page.goto(`/en${publicPath}`);
   const hero = page.locator('img[alt="QA campus"]').first();
   await expect(hero).toBeVisible();
   expect(await hero.evaluate((el) => getComputedStyle(el).objectPosition)).toBe('30% 40%');
