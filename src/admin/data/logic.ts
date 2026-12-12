@@ -43,7 +43,7 @@ function validateArticle(a: AdminArticle) {
 }
 
 /** Applies newsroom rules to a loaded database snapshot. The caller persists any changes. */
-export function createAdminService(db: MockDatabase): Omit<AdminContentService, 'uploadMedia'> {
+export function createAdminService(db: MockDatabase): Omit<AdminContentService, 'uploadMedia' | 'listRevisions' | 'listNotifications'> {
   const database = () => db;
   const latency = async <T,>(...[result]: [() => T, { read: boolean }?]): Promise<T> => result();
   function log(action: ActivityAction, target: string, detail: string, targetId?: string, lang?: Lang) {
@@ -113,10 +113,20 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     return clone(saved);
   }, { read: false }),
 
-  setVersionStatus: (id, lang, status, scheduledFor) => latency(() => {
+  setVersionStatus: (id, lang, status, scheduledFor, expectedUpdatedAt, note) => latency(() => {
     const article = database().articles.find((a) => a.id === id);
     const v = article?.versions[lang];
     if (!article || !v) throw new AdminServiceError('That article version no longer exists.', 'not-found');
+    if (expectedUpdatedAt !== undefined && v.updatedAt !== expectedUpdatedAt) {
+      throw new AdminServiceError('This version was edited after you opened it. Reload and review the latest text before continuing.', 'conflict');
+    }
+    if (status === 'changes_requested') {
+      const feedback = typeof note === 'string' ? note.trim() : '';
+      if (!feedback || feedback.length > 2000) throw new AdminServiceError('Tell the writer what to change (up to 2,000 characters).', 'validation');
+      v.reviewNote = feedback;
+    } else if (status === 'published' || status === 'scheduled') {
+      delete v.reviewNote;
+    }
     if (status === 'scheduled' && (!scheduledFor || new Date(scheduledFor).getTime() <= Date.now())) {
       throw new AdminServiceError('Scheduled time must be in the future.', 'validation');
     }
@@ -125,10 +135,33 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     v.status = status;
     v.scheduledFor = status === 'scheduled' ? scheduledFor : undefined;
     v.publishedAt = status === 'published' ? now : v.publishedAt;
-    v.updatedAt = now;
+    // Only content edits move `v.updatedAt` (see the server), so a status change never invalidates a reviewer's copy.
     article.updatedAt = now;
     const action: ActivityAction = status === 'published' ? 'published' : status === 'scheduled' ? 'scheduled' : 'updated';
-    log(action, v.headline, status === 'ready' ? 'Marked ready to publish' : status === 'draft' ? 'Moved back to draft' : status === 'scheduled' ? 'Scheduled' : 'Published', id, lang);
+    const DETAIL: Record<ArticleStatus, string> = {
+      draft: 'Moved back to draft', ready: 'Submitted for review', changes_requested: 'Changes requested', scheduled: 'Scheduled', published: 'Published', archived: 'Archived',
+    };
+    log(action, v.headline, DETAIL[status], id, lang);
+    return clone(article);
+  }, { read: false }),
+
+  setBreaking: (id, active, expiresAt) => latency(() => {
+    const article = database().articles.find((a) => a.id === id);
+    if (!article) throw new AdminServiceError('That article no longer exists.', 'not-found');
+    if (active) {
+      if (!Object.values(article.versions).some((v) => v?.status === 'published')) {
+        throw new AdminServiceError('Publish the story before showing it as breaking news.', 'validation');
+      }
+      if (expiresAt !== undefined) {
+        const end = Date.parse(expiresAt);
+        if (Number.isNaN(end) || end <= Date.now() || end > Date.now() + 7 * 86_400_000) throw new AdminServiceError('Choose an end time within the next 7 days.', 'validation');
+      }
+      article.breaking = { active: true, activatedAt: new Date().toISOString(), ...(expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {}) };
+    } else {
+      article.breaking = { ...(article.breaking ?? {}), active: false, requested: false };
+    }
+    article.updatedAt = new Date().toISOString();
+    log('updated', headlineOf(article), active ? `Breaking news on${expiresAt ? ` until ${expiresAt}` : ''}` : 'Breaking news removed', id);
     return clone(article);
   }, { read: false }),
 
@@ -152,6 +185,12 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     const index = store.findIndex((m) => m.id === asset.id);
     if (index === -1) throw new AdminServiceError('Media item not found.', 'not-found');
     store[index] = clone(asset);
+    // Cards crop featured images around the focal point, so keep articles that use this image in step.
+    for (const article of database().articles) {
+      if (article.image?.mediaId !== asset.id) continue;
+      if (asset.focal) article.image.focal = { ...asset.focal };
+      else delete article.image.focal;
+    }
     log('media', asset.title, 'Details updated');
     return clone(asset);
   }, { read: false }),

@@ -8,8 +8,9 @@ export const LANG_LABEL: Record<Lang, string> = { en: 'English', bn: 'Bangla' };
 /** Single-admin phase. Kept as a union so roles can be added without touching call sites. */
 export type AdminRole = 'super-admin';
 
-export type ArticleStatus = 'draft' | 'ready' | 'scheduled' | 'published';
-export const ARTICLE_STATUSES: readonly ArticleStatus[] = ['draft', 'ready', 'scheduled', 'published'];
+/** `ready` is shown as "In Review": a journalist has submitted it and an editor decides. */
+export type ArticleStatus = 'draft' | 'ready' | 'changes_requested' | 'scheduled' | 'published' | 'archived';
+export const ARTICLE_STATUSES: readonly ArticleStatus[] = ['draft', 'ready', 'changes_requested', 'scheduled', 'published', 'archived'];
 
 export interface ArticleSeo {
   metaTitle: string;
@@ -30,16 +31,28 @@ export interface ArticleVersion {
   status: ArticleStatus;
   scheduledFor?: string;
   publishedAt?: string;
+  /** Set by the server when the content of this version changes; used to publish exactly the reviewed text. */
   updatedAt: string;
   seo: ArticleSeo;
+  /** The editor's latest feedback when changes were requested. */
+  reviewNote?: string;
 }
+
+/** A point or box on the stored image, as fractions (0–1) of its width and height. */
+export interface FocalPoint { x: number; y: number }
+export interface CropBox { x: number; y: number; w: number; h: number }
 
 export interface FeaturedImage {
   mediaId?: string;
   src: string;
+  /** English alt text and caption; the Bangla page uses altBn / captionBn when they are filled in. */
   alt: string;
   caption: string;
+  altBn?: string;
+  captionBn?: string;
   credit: string;
+  /** Copied from the Media Library when the image is chosen; keeps the subject in view on cropped cards. */
+  focal?: FocalPoint;
 }
 
 export interface AdminArticle {
@@ -60,6 +73,17 @@ export interface AdminArticle {
   ownerId?: string;
   /** Staff accounts an editor assigned to the story; they may edit it as a journalist. */
   assignees?: string[];
+  /** Breaking-news banner. Anyone may request it; only editors activate, expire or remove it (server-enforced). */
+  breaking?: BreakingState;
+}
+
+export interface BreakingState {
+  requested?: boolean;
+  requestedBy?: string | null;
+  active?: boolean;
+  activatedAt?: string;
+  /** Optional automatic end of the banner. */
+  expiresAt?: string;
 }
 
 export type AttentionCode = 'missing-image' | 'missing-alt' | 'missing-translation' | 'missing-seo' | 'schedule-passed' | 'missing-excerpt';
@@ -98,7 +122,13 @@ export interface MediaAsset {
   thumb: string;
   alt: string;
   caption: string;
+  altBn?: string;
+  captionBn?: string;
   credit: string;
+  /** Where the subject is; cards and social previews crop around it. */
+  focal?: FocalPoint;
+  /** Optional crop applied to every size served (Cloudinary images only). */
+  crop?: CropBox;
   width: number;
   height: number;
   sizeKb: number;

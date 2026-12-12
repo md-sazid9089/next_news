@@ -63,6 +63,14 @@
 .body ol { list-style: decimal; }
 .body blockquote { border-left: 3px solid var(--color-border); padding-left: 16px; margin: 0 0 20px; }
 .body a { text-decoration: underline; }
+.body figure { margin: 0 0 24px; }
+.body figure img { display: block; width: 100%; height: auto; border-radius: 2px; }
+.body figcaption { font-size: 13px; line-height: 18px; color: var(--color-copyright); margin-top: 8px; }
+.body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 24px; font-family: var(--font-body); font-size: 15px; }
+.body th, .body td { border: 1px solid var(--color-border); padding: 8px 10px; text-align: left; vertical-align: top; min-width: 90px; }
+.body th { font-weight: 700; background: rgba(0, 0, 0, 0.03); }
+.body :global(.tnn-embed) iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.body :global(.tnn-embed-fb) iframe { max-width: 500px; aspect-ratio: auto; height: 560px; margin: 0 auto; }
 .body .disclaimer { font-size: 14px; line-height: 20px; color: var(--color-copyright); border-top: 1px solid var(--color-border); padding-top: 16px; }
 .railTitle {
   font-family: var(--font-headline); font-size-adjust: var(--headline-xratio); letter-spacing: var(--headline-track); font-size: 24px; font-weight: var(--hw-bold);

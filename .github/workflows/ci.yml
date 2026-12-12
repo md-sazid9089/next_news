@@ -1,0 +1,69 @@
+# Static checks, unit tests and the staff-authentication integration tests.
+# Needs no repository secrets: the integration tests run against a throwaway Postgres container, with throwaway keys
+# generated for this run. Nothing here can reach a preview or production database.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: tnn_auth_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d tnn_auth_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://ci:ci-only@localhost:5432/tnn_auth_test
+      PAYLOAD_SECRET: ci-only-payload-secret-not-used-anywhere-else
+      STAFF_AUTH_MODE: staff
+      AUTH_ORIGIN: http://localhost:3000
+      EMAIL_TRANSPORT: test
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Generate throwaway keys for this run
+        run: |
+          echo "::add-mask::$(openssl rand -hex 32 | tee pepper)"
+          echo "::add-mask::$(openssl rand -base64 32 | tee mfa)"
+          echo "STAFF_KEY_PEPPER=$(cat pepper)" >> "$GITHUB_ENV"
+          echo "MFA_ENCRYPTION_KEY=$(cat mfa)" >> "$GITHUB_ENV"
+          rm pepper mfa
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm lint
+
+      - run: pnpm test:unit
+
+      - name: Migrate the throwaway database
+        run: pnpm payload migrate
+
+      - run: pnpm test:integration

@@ -17,7 +17,7 @@ const LISTS = {
 } as const;
 
 type ListKind = keyof typeof LISTS;
-type Kind = ListKind | 'doc' | 'auth-event' | 'auth-failure';
+type Kind = ListKind | 'doc' | 'auth-event' | 'auth-failure' | 'revision' | 'notification';
 
 interface Row {
   key: string;
@@ -48,10 +48,59 @@ export function snapshot(db: MockDatabase): Map<string, string> {
   return new Map(rowsOf(db).map((r) => [r.key, JSON.stringify(r.data)]));
 }
 
-export async function findRows(kind: Kind, limit = 0): Promise<{ key: string; data: unknown }[]> {
+/*
+ * Database transfer budget: outside a write transaction, list reads are served from this instance's memory while
+ * the `records` table is unchanged. "Unchanged" is checked against the database on every read with two tiny queries
+ * (row count and newest `updatedAt`), so a publish on any instance is seen at once; only the full rows are skipped.
+ * Writes always read fresh inside their transaction.
+ */
+type CachedRows = { key: string; data: unknown }[];
+const rowCache = new Map<string, CachedRows>();
+let cacheStamp = '';
+let stampMemo: { at: number; value: Promise<string> } | null = null;
+
+function forgetCache() {
+  rowCache.clear();
+  stampMemo = null;
+}
+
+async function tableStamp(): Promise<string> {
+  // One check serves the parallel reads of a single request.
+  if (stampMemo && Date.now() - stampMemo.at < 250) return stampMemo.value;
+  const value = (async () => {
+    const cms = await getCms();
+    const [latest, total] = await Promise.all([
+      cms.find({ collection: 'records', sort: '-updatedAt', limit: 1, depth: 0, pagination: false, select: { updatedAt: true } }),
+      cms.count({ collection: 'records' }),
+    ]);
+    return `${total.totalDocs}:${(latest.docs[0] as { updatedAt?: string } | undefined)?.updatedAt ?? ''}`;
+  })();
+  stampMemo = { at: Date.now(), value };
+  value.catch(() => { stampMemo = null; });
+  return value;
+}
+
+export async function findRows(kind: Kind, limit = 0): Promise<CachedRows> {
   const cms = await getCms();
-  const result = await cms.find({ collection: 'records', where: { kind: { equals: kind } }, sort: 'position', depth: 0, ...txReq(), limit, pagination: limit > 0 });
-  return result.docs as unknown as { key: string; data: unknown }[];
+  const inTransaction = Boolean(txReq().req);
+  const cacheKey = `${kind}:${limit}`;
+  if (!inTransaction) {
+    const stamp = await tableStamp();
+    if (stamp !== cacheStamp) {
+      rowCache.clear();
+      cacheStamp = stamp;
+    }
+    const hit = rowCache.get(cacheKey);
+    // Callers change what they get back, so each gets its own copy.
+    if (hit) return structuredClone(hit);
+  }
+  const result = await cms.find({
+    collection: 'records', where: { kind: { equals: kind } }, sort: 'position', depth: 0, ...txReq(), limit, pagination: limit > 0,
+    select: { key: true, data: true },
+  });
+  const rows = (result.docs as unknown as CachedRows).map((r) => ({ key: r.key, data: r.data }));
+  if (!inTransaction) rowCache.set(cacheKey, structuredClone(rows));
+  return rows;
 }
 
 export async function readDoc<T>(name: string): Promise<T | null> {
@@ -61,6 +110,7 @@ export async function readDoc<T>(name: string): Promise<T | null> {
 }
 
 export async function writeRow(key: string, kind: string, data: unknown, position = 0): Promise<void> {
+  forgetCache();
   const cms = await getCms();
   const existing = await cms.find({ collection: 'records', where: { key: { equals: key } }, depth: 0, ...txReq(), limit: 1 });
   const found = existing.docs[0];
@@ -69,6 +119,7 @@ export async function writeRow(key: string, kind: string, data: unknown, positio
 }
 
 export async function deleteRow(key: string): Promise<void> {
+  forgetCache();
   const cms = await getCms();
   await cms.delete({ collection: 'records', where: { key: { equals: key } }, depth: 0, ...txReq() });
 }

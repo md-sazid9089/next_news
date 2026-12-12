@@ -24,6 +24,8 @@ export interface Region {
 
 export interface Article {
   id: string;
+  /** Shown in the breaking-news banner (active and not expired). */
+  breaking?: boolean;
   slug: string;
   headline: string;
   /** Red editorial prefix such as "Analysis" or "Interview". */

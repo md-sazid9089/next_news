@@ -1,4 +1,5 @@
 import type { AdminArticle, Lang } from '../../types';
+import { staffBodyHtml, staffImageSrc } from '../../data/service';
 import { formatDateTime } from '../../utils';
 import styles from './editor.module.css';
 
@@ -19,7 +20,7 @@ export function ArticlePreview({ article, lang, categoryLabel, author }: { artic
       </p>
       {article.image?.src && (
         <figure className={styles.previewFigure}>
-          <img src={article.image.src} alt={article.image.alt} />
+          <img src={staffImageSrc(article.image.src)} alt={article.image.alt} />
           {(article.image.caption || article.image.credit) && (
             <figcaption>
               {article.image.caption} {article.image.credit && <span>Photo: {article.image.credit}</span>}
@@ -27,7 +28,7 @@ export function ArticlePreview({ article, lang, categoryLabel, author }: { artic
           )}
         </figure>
       )}
-      <div className={styles.previewBody} dangerouslySetInnerHTML={{ __html: v.body || '<p><em>No body text yet.</em></p>' }} />
+      <div className={styles.previewBody} dangerouslySetInnerHTML={{ __html: staffBodyHtml(v.body) || '<p><em>No body text yet.</em></p>' }} />
     </article>
   );
 }

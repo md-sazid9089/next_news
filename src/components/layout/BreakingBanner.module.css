@@ -1,0 +1,6 @@
+.bar { background: #b3121b; color: #fff; }
+.inner { max-width: 1280px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 12px; align-items: baseline; }
+.label { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; flex: none; background: #fff; color: #b3121b; padding: 2px 8px; border-radius: 2px; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; min-width: 0; }
+.list a { color: #fff; font-weight: 600; text-decoration: none; }
+.list a:hover, .list a:focus-visible { text-decoration: underline; }

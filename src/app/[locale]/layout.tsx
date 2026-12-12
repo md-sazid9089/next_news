@@ -1,3 +1,4 @@
+import { BreakingBanner } from '@/components/layout/BreakingBanner';
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { brand } from '@/config/brand';
@@ -63,7 +64,8 @@ export default async function RootLayout({ children, params }: { children: React
   const { locale: rawLocale } = await params;
   if (!isLocale(rawLocale)) notFound();
   const locale = rawLocale;
-  const stories = (await getContent(locale)).home.mastheadStories;
+  const content = await getContent(locale);
+  const stories = content.home.mastheadStories;
   const logoUrl = `${brand.siteUrl}${brand.logo.icon512}`;
   const structuredData = [
     { '@context': 'https://schema.org', '@type': 'Organization', name: brand.name, url: brand.siteUrl, logo: logoUrl },
@@ -77,6 +79,7 @@ export default async function RootLayout({ children, params }: { children: React
         <a href="#main" className="skip-link">{t(locale, 'skipToContent')}</a>
         <TopAdvertisement />
         <Header stories={stories} locale={locale} />
+        <BreakingBanner stories={content.breaking} locale={locale} />
         <main id="main">{children}</main>
         <Footer locale={locale} />
       </body>

@@ -52,30 +52,8 @@ export function slugify(text: string): string {
   return text.toLowerCase().replace(/['’‘"“”]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 }
 
-const ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'H2', 'H3', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'A']);
-
-/** Allow-list sanitizer for editor output (browser only). The backend must sanitize again on save. */
-export function sanitizeHtml(html: string): string {
-  if (typeof window === 'undefined') return html;
-  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
-  const root = doc.body.firstElementChild as HTMLElement;
-  const walk = (node: Element) => {
-    for (const child of [...node.children]) {
-      if (!ALLOWED_TAGS.has(child.tagName)) {
-        child.replaceWith(...child.childNodes);
-        continue;
-      }
-      for (const attr of [...child.attributes]) {
-        const keep = child.tagName === 'A' && attr.name === 'href' && /^(https?:|\/|mailto:)/i.test(attr.value);
-        if (!keep) child.removeAttribute(attr.name);
-      }
-      if (child.tagName === 'A') child.setAttribute('rel', 'noopener noreferrer');
-      walk(child);
-    }
-  };
-  walk(root);
-  return root.innerHTML;
-}
+/** The same allow-list the server applies on every save (src/cms/sanitize.ts); the server sanitises again regardless. */
+export { sanitizeHtml } from '@/cms/sanitize';
 
 export function primaryVersion(article: AdminArticle) {
   return article.versions.en ?? article.versions.bn!;
@@ -85,26 +63,26 @@ export function headlineOf(article: AdminArticle, lang?: Lang): string {
   return (lang ? article.versions[lang]?.headline : undefined) ?? primaryVersion(article)?.headline ?? 'Untitled';
 }
 
-const STATUS_RANK: Record<ArticleStatus, number> = { published: 3, scheduled: 2, ready: 1, draft: 0 };
+const STATUS_RANK: Record<ArticleStatus, number> = { published: 4, scheduled: 3, ready: 2, changes_requested: 1, draft: 0, archived: -1 };
 
 /** The furthest-advanced status across languages, used for list badges. */
 export function overallStatus(article: AdminArticle): ArticleStatus {
   const statuses = Object.values(article.versions).map((v) => v!.status);
-  return statuses.reduce<ArticleStatus>((best, s) => (STATUS_RANK[s] > STATUS_RANK[best] ? s : best), 'draft');
+  return statuses.reduce<ArticleStatus>((best, s) => (STATUS_RANK[s] > STATUS_RANK[best] ? s : best), statuses[0] ?? 'draft');
 }
 
 export function attentionIssues(article: AdminArticle, now = Date.now()): AttentionIssue[] {
   const issues: AttentionIssue[] = [];
   if (!article.image?.src) issues.push({ code: 'missing-image', label: 'No featured image' });
-  else if (!article.image.alt.trim()) issues.push({ code: 'missing-alt', label: 'Featured image has no alt text' });
+  else if (!article.image.alt?.trim()) issues.push({ code: 'missing-alt', label: 'Featured image has no alt text' });
   for (const lang of ['en', 'bn'] as const) {
     const v = article.versions[lang];
     if (!v) {
       issues.push({ code: 'missing-translation', label: lang === 'bn' ? 'Bangla version missing' : 'English version missing', lang });
       continue;
     }
-    if (!v.excerpt.trim()) issues.push({ code: 'missing-excerpt', label: `${lang.toUpperCase()} excerpt missing`, lang });
-    if (!v.seo.metaDescription.trim()) issues.push({ code: 'missing-seo', label: `${lang.toUpperCase()} meta description missing`, lang });
+    if (!v.excerpt?.trim()) issues.push({ code: 'missing-excerpt', label: `${lang.toUpperCase()} excerpt missing`, lang });
+    if (!v.seo?.metaDescription?.trim()) issues.push({ code: 'missing-seo', label: `${lang.toUpperCase()} meta description missing`, lang });
     if (v.status === 'scheduled' && v.scheduledFor && new Date(v.scheduledFor).getTime() < now) {
       issues.push({ code: 'schedule-passed', label: `${lang.toUpperCase()} scheduled time has passed`, lang });
     }

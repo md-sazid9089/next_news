@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { applySchedule, findRows, readDoc } from '@/cms/store';
 import { sanitizeHtml } from '@/cms/sanitize';
+import { readerBodyHtml } from '@/lib/bodyHtml';
 import { hasDatabase } from '@/cms/client';
 import type { AdminArticle, HomepageConfig, Lang } from '@/admin/types';
 import { articles as bundled } from '@/data/articles';
@@ -59,13 +60,17 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | nu
   const image = record.image?.src
     ? {
         src: record.image.src,
-        alt: record.image.alt,
-        caption: record.image.caption || undefined,
-        position: extra?.image.src === record.image.src ? extra.image.position : undefined,
+        alt: (lang === 'bn' && record.image.altBn) || record.image.alt,
+        caption: (lang === 'bn' && record.image.captionBn) || record.image.caption || undefined,
+        position: record.image.focal
+          ? `${Math.round(record.image.focal.x * 100)}% ${Math.round(record.image.focal.y * 100)}%`
+          : extra?.image.src === record.image.src ? extra.image.position : undefined,
       }
     : { src: FALLBACK_IMAGE, alt: '' };
+  const breaking = Boolean(record.breaking?.active && (!record.breaking.expiresAt || Date.parse(record.breaking.expiresAt) > Date.now()));
   const base: Article = {
     id: record.id,
+    ...(breaking ? { breaking: true } : {}),
     slug,
     headline: version.headline,
     prefix: record.prefix || undefined,
@@ -78,7 +83,7 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | nu
     updatedAt: version.updatedAt,
     type: record.type,
     body: [],
-    bodyHtml: sanitizeHtml(version.body),
+    bodyHtml: readerBodyHtml(sanitizeHtml(version.body)),
     relatedIds: [],
     region: extra?.region,
     byline: extra?.byline,
@@ -113,13 +118,17 @@ async function loadFromDatabase(): Promise<Dataset> {
       const at = version?.status === 'scheduled' && version.scheduledFor ? new Date(version.scheduledFor).getTime() : NaN;
       if (at && (!nextGoLive || at < nextGoLive)) nextGoLive = at;
     }
+    // A breaking banner's end time also refreshes pages promptly, like a scheduled go-live.
+    const ends = record.breaking?.active && record.breaking.expiresAt ? Date.parse(record.breaking.expiresAt) : NaN;
+    if (ends > now && (!nextGoLive || ends < nextGoLive)) nextGoLive = ends;
     // Both languages share one URL slug so the language switch lands on the same story.
     let slug = record.versions.en?.seo.slug || record.versions.bn?.seo.slug || record.id.toLowerCase();
     if (used.has(slug)) slug = `${slug}-${record.id.toLowerCase()}`;
     used.add(slug);
     const english = toArticle(record, 'en', slug);
     if (english) en.push(english);
-    const bangla = toArticle(record, 'bn', slug) ?? english;
+    // No English stand-in on the Bangla site: a story without a published Bangla version shows a clear notice instead.
+    const bangla = toArticle(record, 'bn', slug);
     if (bangla) bn.push(bangla);
   }
   return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home, nextGoLive };
@@ -212,6 +221,8 @@ export const getContent = cache(async (locale: Locale) => {
 
   return {
     articles: list,
+    /** Active breaking-news stories in this language, newest first. */
+    breaking: latest.filter((a) => a.breaking && a.locale === (locale === 'bn' ? 'bn' : undefined)).slice(0, 3),
     home: buildHome(data.home, locale, list),
     /** Stories by id, skipping any that are unpublished or deleted. */
     pick: (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []),

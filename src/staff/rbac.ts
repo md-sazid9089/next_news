@@ -68,6 +68,9 @@ export const METHOD_PERMISSIONS: Record<string, Permission> = {
   listTags: 'content.read',
   listMedia: 'content.read',
   getSettings: 'content.read',
+  listRevisions: 'content.read',
+  listNotifications: 'content.read',
+  setBreaking: 'article.publish',
   saveArticle: 'article.write-own',
   setVersionStatus: 'article.write-own',
   uploadMedia: 'media.upload',
@@ -121,8 +124,11 @@ export function pageAllowed(role: Role, page: string): boolean {
   return permission !== undefined && can(role, permission);
 }
 
-/** Article statuses a journalist may set; publishing and scheduling belong to editors. */
+/** Article statuses a journalist may set (save as draft, submit for review); publishing and scheduling belong to editors. */
 export const JOURNALIST_STATUSES = ['draft', 'ready'] as const;
+
+/** Statuses in which a journalist may still edit their story: their drafts, stories in review, and stories sent back. */
+export const JOURNALIST_EDITABLE = ['draft', 'ready', 'changes_requested'] as const;
 
 export interface OwnedArticle {
   ownerId?: string;
@@ -134,10 +140,10 @@ export function ownsArticle(userId: string, article: OwnedArticle): boolean {
   return article.ownerId === userId || Boolean(article.assignees?.includes(userId));
 }
 
-/** A journalist may only touch their own or assigned stories while every language version is still a draft or ready. */
+/** A journalist may only touch their own or assigned stories while no language version is scheduled, published or archived. */
 export function journalistMayEdit(userId: string, article: OwnedArticle): boolean {
   return (
     ownsArticle(userId, article) &&
-    Object.values(article.versions).every((v) => !v || (JOURNALIST_STATUSES as readonly string[]).includes(v.status))
+    Object.values(article.versions).every((v) => !v || (JOURNALIST_EDITABLE as readonly string[]).includes(v.status))
   );
 }

@@ -64,7 +64,8 @@ AI-generated and stored locally.
   - Advertisements
   - Analytics (sample numbers only)
   - SEO & Settings
-  - Security & Audit (sign-in log)
+  - Security & Audit (append-only audit log)
+  - Staff, Access Keys and My Account (staff authentication, see below)
 
 ---
 
@@ -76,7 +77,7 @@ Browser (admin screens)
    │  a small HTTP client: every call becomes POST {adminPath}/api/content {method, args}
    ▼
 Route handler  src/app/tnn-console-internal/api/content/route.ts
-   • checks same-origin and a valid session cookie
+   • checks same-origin and a valid staff session (src/staff/principal.ts), then the role policy (src/staff/rbac.ts)
    • src/cms/newsroom.ts: loads the database snapshot, runs the business rules, saves changed records
    • src/admin/data/logic.ts: the business rules (validation, status changes, activity log)
    • server-side HTML sanitising (src/cms/sanitize.ts)
@@ -119,7 +120,9 @@ The `data` JSON follows the types in [src/admin/types.ts](src/admin/types.ts). T
 | Path | Purpose |
 |---|---|
 | `src/proxy.ts` | Language routing and the admin path rewrite |
-| `src/admin/server/*` | Authentication (key hashes, signed cookies), login rate limiting and audit log |
+| `src/staff/*` | Staff authentication: gate, passwords, TOTP, sessions, RBAC, recovery, email, audit ([docs/PHASE_1_ARCHITECTURE.md](docs/PHASE_1_ARCHITECTURE.md)) |
+| `src/admin/server/*` | Legacy shared-key sign-in (used until `STAFF_AUTH_MODE=staff`) |
+| `scripts/staff-admin.ts` | Offline staff administration: `status`, `bootstrap-owner`, `recover-owner`, `create-key`, `seed-e2e` (preview) |
 | `src/admin/data/contract.ts` | The `AdminContentService` interface and the `AdminServiceError` class |
 | `src/admin/data/logic.ts` | Server-side newsroom rules |
 | `src/admin/data/service.ts` | Browser HTTP client for the admin |
@@ -127,7 +130,7 @@ The `data` JSON follows the types in [src/admin/types.ts](src/admin/types.ts). T
 | `src/cms/store.ts` | Load, diff and persist records; seeding; applying scheduled publishes |
 | `src/cms/newsroom.ts` | Dispatches API methods and validates uploads |
 | `src/lib/content.ts` | Public content loader |
-| `src/migrations/` | Payload/Drizzle SQL migrations |
+| `src/migrations/` | Payload/Drizzle SQL migrations; `20261212_000000_staff_auth` adds the separate `staff_auth` schema |
 | `scripts/seed.ts` | Imports the demo content into an empty database; does nothing if the database already has content |
 | `scripts/vercel-build.mjs` | Vercel build: runs `db:setup` when a database is configured, then `next build` |
 
@@ -141,8 +144,13 @@ docker compose exec app pnpm db:setup # run migrations and seed the demo content
 docker compose exec app pnpm lint
 docker compose exec app pnpm typecheck
 docker compose exec app pnpm build
+docker compose exec app pnpm test:unit          # staff-auth unit tests
 pnpm test                             # Playwright against a running server (BASE_URL overrides localhost:3000)
 ```
+
+The staff-auth integration tests (`pnpm test:integration`) need a disposable database whose name contains
+`auth_test`, plus `STAFF_AUTH_MODE`, `STAFF_KEY_PEPPER`, `MFA_ENCRYPTION_KEY`, `AUTH_ORIGIN` and `EMAIL_TRANSPORT=test`;
+[.github/workflows/ci.yml](.github/workflows/ci.yml) shows the exact setup.
 
 `compose.yaml` sets the local-only values `DATABASE_URL` and `PAYLOAD_SECRET`. To use the admin in development, set
 `TNN_ADMIN_DEV_MOCK_AUTH=true`, `TNN_ADMIN_DEV_ACCESS_KEY` and `TNN_ADMIN_DEV_SUPER_KEY`, then open
@@ -156,7 +164,8 @@ pnpm test                             # Playwright against a running server (BAS
 | `NEXT_PUBLIC_SITE_URL` | Canonical site URL |
 | `TNN_ADMIN_PATH` | Secret admin entry path. If it is missing in production, the admin returns 404. |
 | `TNN_ADMIN_ACCESS_KEY_SHA256`, `TNN_SUPER_ADMIN_KEY_SHA256` | Hex SHA-256 hashes of the two admin keys |
-| `TNN_ADMIN_SESSION_SECRET` | HMAC secret for session cookies, 32 or more characters |
+| `TNN_ADMIN_SESSION_SECRET` | HMAC secret for legacy session cookies, 32 or more characters |
+| `STAFF_AUTH_MODE`, `STAFF_KEY_PEPPER`, `MFA_ENCRYPTION_KEY`, `AUTH_ORIGIN`, email variables | Staff authentication; see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) |
 
 ---
 
@@ -193,10 +202,22 @@ results, and [docs/PROJECT_STATUS_REPORT.md](docs/PROJECT_STATUS_REPORT.md) for 
   - 111 of 112 Playwright tests pass on desktop and mobile, with 1 legitimate skip.
   - [.github/workflows/e2e.yml](.github/workflows/e2e.yml) runs the suite against each pull request's Vercel preview.
 
+### Staff authentication (Phase 1)
+- Sign-in order: private newsroom URL → Staff Access Key → email and password → Google Authenticator (when required).
+- Invitation-only accounts with the roles Super Admin, Editor and Journalist. Passwords are hashed with Argon2id. Ten one-way-hashed recovery codes.
+- Revocable database sessions: 8 h absolute, 30 min idle. Password reset by email. Append-only audit log. Offline owner recovery.
+- Guides:
+  - [AUTHENTICATION_GUIDE.md](docs/AUTHENTICATION_GUIDE.md): all staff.
+  - [STAFF_MANAGEMENT_GUIDE.md](docs/STAFF_MANAGEMENT_GUIDE.md): Super Admins.
+  - [ACCOUNT_RECOVERY_RUNBOOK.md](docs/ACCOUNT_RECOVERY_RUNBOOK.md): recovery.
+  - [PHASE_1_ARCHITECTURE.md](docs/PHASE_1_ARCHITECTURE.md): design.
+  - [PHASE_1_IMPLEMENTATION_REPORT.md](docs/PHASE_1_IMPLEMENTATION_REPORT.md): status and test results.
+
 ### Known limitations
 - The Analytics screen shows generated sample numbers.
 - The Bangla article bodies in the demo content are templated, not translated story by story.
-- Admin sign-in uses two shared keys, with no individual user accounts, MFA or server-side session revocation.
+- Production still signs in with the two shared keys until the owner activates staff authentication
+  (`STAFF_AUTH_MODE` is `legacy`). Staff accounts, MFA and revocable sessions are deployed and tested on the preview.
 - Media is stored in Postgres, with a 4 MB limit per file. Object storage would be better at scale.
 - Content is stored as JSON in a generic `records` table, and each admin write loads the full record set. This suits
   hundreds of articles, not tens of thousands.

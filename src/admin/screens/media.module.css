@@ -16,3 +16,9 @@
 .info dt { color: var(--a-muted); }
 .info dd { margin: 0; text-transform: none; overflow-wrap: anywhere; }
 .usage { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 3px; }
+.usagePanel { display: flex; flex-direction: column; gap: 10px; }
+.meterRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+.meter { flex: 1 1 160px; height: 8px; border-radius: 4px; background: var(--a-surface-2); border: 1px solid var(--a-border); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--a-navy-600); }
+.meterWarn > span { background: #c98a00; }
+.meterDanger > span { background: var(--a-red); }

@@ -94,13 +94,16 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
     const html = await pub.content();
     expect(html).not.toMatch(/onclick="alert|javascript:alert|onerror=/);
 
-    // The Bangla draft stays private; Bangla readers get the published English story.
+    // The Bangla draft stays private; Bangla readers get a clear "not yet in Bangla" notice linking to the English story,
+    // never English text presented as the Bangla article.
     await pub.goto(`/bn${url}`);
-    await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
+    await expect(pub.getByTestId('translation-missing')).toBeVisible();
+    await expect(pub.getByRole('link', { name: `Read in English: ${headline}` })).toBeVisible();
     expect(await pub.content()).not.toContain(bnHeadline);
 
     // Listings and search pick it up without a rebuild.
-    await pub.goto(`/search?q=${stamp}`);
+    // /en restores the English preference that the Bangla visit above remembered.
+    await pub.goto(`/en/search?q=${stamp}`);
     await expect(pub.getByRole('link', { name: headline }).first()).toBeVisible();
 
     // Persistence: a fresh admin request reads it back from the database.
@@ -165,9 +168,9 @@ test('scheduled stories go live at their time, per language, without any admin a
     await until(enAt);
     await reaches(pub, url, 200, GO_LIVE_TIMEOUT);
     await expect(pub.getByText('Scheduled body')).toBeVisible();
-    // The Bangla version keeps its own time: until then, Bangla readers get the English story.
+    // The Bangla version keeps its own time: until then, Bangla readers get the "not yet in Bangla" notice.
     await reaches(pub, `/bn${url}`, 200, GO_LIVE_TIMEOUT);
-    await expect(pub.getByRole('heading', { level: 1 })).toContainText(headline);
+    await expect(pub.getByTestId('translation-missing')).toBeVisible();
     expect(await pub.content()).not.toContain(bnHeadline);
 
     await until(bnAt);
@@ -276,10 +279,12 @@ test('media uploads are stored, served and protected, and deleting one reaches e
     });
     expect(fake.status()).toBe(400);
 
-    // Deleting it reaches a reader who already has it in their browser cache: the next visit no longer shows it.
+    // An image still used by a story cannot be deleted; it is replaced there first.
+    await api(page.request, 'deleteMedia', [asset.id], 409);
+    const current = await api<Article>(page.request, 'getArticle', [id]);
+    await api(page.request, 'saveArticle', [{ ...current, image: null }, 'QA remove image']);
+    // Deleting it then reaches a reader who already has it in their browser cache.
     await api(page.request, 'deleteMedia', [asset.id]);
-    await pub.goto(url);
-    await expect.poll(loadedWidth).toBe(0);
     expect((await pub.goto(asset.src))?.status()).toBe(404);
   } finally {
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);

@@ -34,3 +34,6 @@ references/screenshots/original/
 references/screenshots/before/
 references/screenshots/after/
 .vercel
+
+# One-time owner activation files (Staff Access Key, activation link): never commit
+owner-*.txt

@@ -7,6 +7,9 @@ import { hasDatabase } from '@/cms/client';
 import { isMethod, isWrite, runNewsroom, uploadMedia, type NewsroomActor } from '@/cms/newsroom';
 import { clearContentCache } from '@/lib/content';
 import { allowed, requestPrincipal, type Principal } from '@/staff/principal';
+import { cloudinaryConfig, uploadTicket, usage } from '@/lib/cloudinary';
+import { confirmCloudUpload } from '@/cms/cloudMedia';
+import { takeUploadSlot } from '@/cms/uploadLimits';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -48,6 +51,40 @@ export async function POST(request: NextRequest) {
       return reply({ result: await uploadMedia(file) });
     }
     const body = (await request.json().catch(() => null)) as { method?: unknown; args?: unknown } | null;
+    // Cloudinary direct uploads: a signed, single-asset ticket, then a server-side check of what actually arrived.
+    if (body?.method === 'mediaUploadTicket' || body?.method === 'mediaUploadConfirm') {
+      if (!allowed(principal, 'media.upload')) return fail('Your role does not allow that action.', 'forbidden');
+      const cfg = cloudinaryConfig();
+      if (!cfg) return reply({ result: null });
+      if (body.method === 'mediaUploadTicket') {
+        if (!(await takeUploadSlot(actor.userId ?? 'legacy'))) return fail('Too many uploads in a short time. Wait a few minutes.', 'validation', 429);
+        return reply({ result: uploadTicket(cfg) });
+      }
+      const [assetId, title] = Array.isArray(body.args) ? body.args : [];
+      const asset = await confirmCloudUpload(cfg, String(assetId ?? ''), String(title ?? ''), actor.userId);
+      publish();
+      return reply({ result: asset });
+    }
+    // Free-tier usage from Cloudinary's Admin API, for the Media Library summary. Figures only; nothing secret.
+    if (body?.method === 'mediaUsage') {
+      if (!allowed(principal, 'media.manage')) return fail('Your role does not allow that action.', 'forbidden');
+      const cfg = cloudinaryConfig();
+      const raw = cfg ? await usage(cfg).catch(() => null) : null;
+      if (!raw) return reply({ result: null });
+      return reply({
+        result: {
+          plan: typeof raw.plan === 'string' ? raw.plan : undefined,
+          creditsUsed: raw.credits?.usage ?? null,
+          creditsLimit: raw.credits?.limit ?? null,
+          usedPercent: raw.credits?.used_percent ?? null,
+          storageBytes: raw.storage?.usage ?? null,
+          bandwidthBytes: raw.bandwidth?.usage ?? null,
+          transformations: raw.transformations?.usage ?? null,
+          resources: raw.resources ?? null,
+          updatedAt: typeof raw.last_updated === 'string' ? raw.last_updated : undefined,
+        },
+      });
+    }
     if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
     // JSON turns omitted trailing arguments into null; the service expects undefined.
     const args = body.args.map((a) => (a === null ? undefined : a));
