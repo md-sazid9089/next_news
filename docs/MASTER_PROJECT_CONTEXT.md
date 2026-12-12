@@ -163,3 +163,11 @@ The command took about 16 s, including container start. Afterwards `seed-e2e` re
 - Fix 1: the preview of `claude/project-thread-zgieze` now uses its own free Neon project `next-news-preview` (separate 5 GB allowance; demo seed + preview test accounts; no production data or secrets). Other old feature-branch previews still point at the old preview branch.
 - Fix 2: `findRows` reuses unchanged rows in memory after a two-row freshness check (row count + newest `updatedAt`), so an unchanged read costs well under 1 KB instead of ~0.6 MB; writes always read fresh inside their transaction. Review Queue polls every 10–60 s and pauses in hidden tabs.
 - Full E2E runs only against the isolated preview; never against production.
+
+## 17. Production release (12 Dec 2026)
+
+- PR 7 merged to `main` as `75a1118` after all checks passed on the isolated preview (Playwright 141 passed, 8 expected skips; unit 33/33).
+- Production deployment `6tcampweo` (https://www.nextnews.online): `STAFF_AUTH_MODE=staff`, `EMAIL_TRANSPORT=resend`. Shared-key login returns 404 and legacy sessions are no longer honoured. Owner (Super Admin, MFA) active with a live session.
+- Rollback: promote `lcd1aav56` (same code, transition mode) or `4sytzto90` (pre-release code, transition mode); or set `STAFF_AUTH_MODE=transition` and redeploy.
+- Smoke (light, no DB-heavy runs): `/`, `/bn`, `/news`, `/bn/news`, an article in both languages 200 with noindex and og:title/og:image; staff key gate shown with and without `?legacy=1`.
+- Open: production email delivery not yet observed end to end (the owner can test with "Forgot password"); `/robots.txt` returns 404 (pages carry noindex); production Neon transfer stays over the free allowance until 1 Jan.
