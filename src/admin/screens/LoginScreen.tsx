@@ -3,6 +3,7 @@
 import { ArrowLeft, Copy, Download, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Smartphone } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Notice } from '../components/ui';
+import { brand } from '@/config/brand';
 import styles from './login.module.css';
 
 interface AuthResponse {
@@ -47,7 +48,10 @@ export function LoginScreen(props: { basePath: string; mode: 'staff' | 'legacy';
     <div className={styles.page}>
       <div className={styles.panel}>
         <div className={styles.brandSide}>
-          <p className={styles.wordmark}>The Next News</p>
+          <p className={styles.wordmark}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand asset with fixed intrinsic size. */}
+            <img className={styles.logo} src={brand.logo.wordmarkLight} alt="The Next News" width={1200} height={235} />
+          </p>
           <p className={styles.brandTag}>Newsroom Console</p>
           <ul className={styles.points}>
             {props.mode === 'staff' ? (
