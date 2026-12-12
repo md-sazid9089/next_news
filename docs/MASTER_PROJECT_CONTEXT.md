@@ -147,3 +147,10 @@ The command took about 16 s, including container start. Afterwards `seed-e2e` re
 - E2E `tests/admin/editor-body.spec.ts` on preview `3203nvh4o`: 7/7 (side-by-side and phone tabs, real Cloudinary upload, crop + focal social image served 200 JPEG, Bangla alt/caption on /bn, object-position 30% 40%, usage panel, redirect `max-age=0`).
 - `pnpm media:migrate` (dry run by default; `apply=yes`, optional `delete-old=yes`) moves Postgres uploads to Cloudinary and rewrites article references. Tested locally end to end. The preview has no Postgres uploads (its 38 images are bundled site files). Production count not yet checked.
 - Preview E2E test password rotated and test accounts re-seeded; CI secrets `PREVIEW_ADMIN_PATH` and `PREVIEW_E2E_*` set in GitHub. The unused Resend keys were already deleted (only the preview v3 and production keys remain).
+
+## 15. Activation readiness (12 Dec 2026, read-only checks)
+
+- Production database: both migrations applied (`initial`, `staff_auth`); 0 staff accounts; 0 active Staff Access Keys; 0 Postgres uploads (no media migration needed).
+- Production env lacks `STAFF_KEY_PEPPER`, `MFA_ENCRYPTION_KEY`, `AUTH_ORIGIN` and `STAFF_AUTH_MODE`. Freshly generated production values are in the git-ignored `.env.production-activation.local` on the owner's computer (never committed). `AUTH_ORIGIN` is `https://www.nextnews.online` (the apex redirects there).
+- Activation does not need the release merge: `main` already has the Phase 1 code and schema. The release PR comes after the owner confirms enrollment.
+- Preview performance (Playwright, 2 runs each): desktop `/` LCP 1.08–1.30 s, CLS 0; `/bn` LCP 1.47–1.51 s, CLS 0.019. Mobile (Pixel 7 emulation) `/` LCP 0.90–1.05 s, CLS 0; `/bn` LCP 1.35–1.78 s, CLS 0.
