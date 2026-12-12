@@ -66,7 +66,23 @@ export default async function CatchAllPage({ params }: { params: Promise<{ local
       return <CategoryPage category={localizeCategory(route.category, locale)} subcategory={route.subcategory} locale={locale} />;
     case 'static':
       return <StaticPageView page={localizeStaticPage(route.page, locale)} locale={locale} />;
-    default:
+    default: {
+      // The Bangla site never shows English text in place of a missing translation; it says so and links to the English story.
+      if (locale === 'bn') {
+        const english = resolveRoute(slug, (await getContent('en')).articles);
+        if (english.kind === 'article') return <TranslationMissing headline={english.article.headline} href={`/${slug.join('/')}`} />;
+      }
       notFound();
+    }
   }
+}
+
+function TranslationMissing({ headline, href }: { headline: string; href: string }) {
+  return (
+    <section style={{ maxWidth: 720, margin: '48px auto', padding: '0 16px' }} data-testid="translation-missing">
+      <h1 className="headline" style={{ fontSize: '1.6rem' }}>এই সংবাদটি এখনো বাংলায় প্রকাশিত হয়নি</h1>
+      <p>This story is not yet available in Bangla.</p>
+      <p lang="en"><a href={`/en${href}`} hrefLang="en">Read in English: {headline}</a></p>
+    </section>
+  );
 }

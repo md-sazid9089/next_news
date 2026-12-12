@@ -37,6 +37,8 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
   - Delivery goes through `/img/<id>/<variant>`, which 302-redirects to a signed `f_auto,q_auto` variant. Readers get only images used by a published article. Staff use `{admin}/api/img/...`, which checks the session.
   - Variants are `w320 w480 w640 w768 w1200 w1600 og` (og is a 1200×630 JPEG).
 - **Images.** `SmartImage` gives Cloudinary images a srcset of the fixed variants, so Vercel's optimiser never re-encodes them.
+- **Breaking news.** `article.breaking`. A save can only raise or withdraw `requested`. `setBreaking(id, active, expiresAt?)` (editors only) shows a published story in the banner under the header (`BreakingBanner`), optionally for up to 7 days. Changes go into activity history, and expiry refreshes pages like a scheduled go-live.
+- **Missing translations.** The Bangla site no longer shows the English story in place of a missing Bangla version. `/bn/...` shows a "not yet available in Bangla" notice that links to the English story. hreflang lists only published languages.
 - **Media deletion.** Refused while any article uses the image. The Cloudinary copy is destroyed with `invalidate=true` inside the write transaction, so a failed delete can be retried.
 
 ## 4. Important files
@@ -54,7 +56,6 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 **Not done yet (honest list):**
 - Rich-text editor upgrade: images in body, tables, embeds, find/replace, fullscreen (Phase 2 §12).
 - Side-by-side EN/BN editor layout.
-- Breaking-news feature.
 - Media Library: crop/focal point, EN/BN captions, usage references.
 - Migration of old Postgres uploads to Cloudinary.
 - Cloudinary usage panel (`usage()` exists but is not shown in the UI).

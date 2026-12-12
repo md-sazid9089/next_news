@@ -124,7 +124,8 @@ async function loadFromDatabase(): Promise<Dataset> {
     used.add(slug);
     const english = toArticle(record, 'en', slug);
     if (english) en.push(english);
-    const bangla = toArticle(record, 'bn', slug) ?? english;
+    // No English stand-in on the Bangla site: a story without a published Bangla version shows a clear notice instead.
+    const bangla = toArticle(record, 'bn', slug);
     if (bangla) bn.push(bangla);
   }
   return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home, nextGoLive };
