@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { applySchedule, findRows, readDoc } from '@/cms/store';
 import { sanitizeHtml } from '@/cms/sanitize';
+import { readerBodyHtml } from '@/lib/bodyHtml';
 import { hasDatabase } from '@/cms/client';
 import type { AdminArticle, HomepageConfig, Lang } from '@/admin/types';
 import { articles as bundled } from '@/data/articles';
@@ -80,7 +81,7 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | nu
     updatedAt: version.updatedAt,
     type: record.type,
     body: [],
-    bodyHtml: sanitizeHtml(version.body),
+    bodyHtml: readerBodyHtml(sanitizeHtml(version.body)),
     relatedIds: [],
     region: extra?.region,
     byline: extra?.byline,

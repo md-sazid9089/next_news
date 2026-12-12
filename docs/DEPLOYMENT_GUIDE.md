@@ -86,7 +86,7 @@ Production moves through `STAFF_AUTH_MODE` in three steps. Each step is an envir
 
 1. **`legacy`.** The current state. Staff tables exist, but the shared-key sign-in is the only one.
 2. **`transition`.** Set the staff variables above first. Staff sign-in becomes the default. The shared keys still work at `<private path>?legacy=1`, with content permissions only.
-   - The owner runs `pnpm staff:admin bootstrap-owner` (emailed) or adds `--link-file <file>` (local file).
+   - The owner runs `pnpm staff:admin bootstrap-owner` (emailed) or adds `link-file=<file>` (local file).
    - The owner then activates the account, sets up Google Authenticator and stores the recovery codes.
    - See [ACCOUNT_RECOVERY_RUNBOOK.md](ACCOUNT_RECOVERY_RUNBOOK.md) for how to load the production values without printing them.
 3. **`staff`.** Only after the owner has signed in with their own account and MFA. The shared-key endpoints then return 404. Keep the old key values in the password manager until staff sign-in has run without problems for a while.

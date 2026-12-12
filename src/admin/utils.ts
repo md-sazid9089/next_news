@@ -52,30 +52,8 @@ export function slugify(text: string): string {
   return text.toLowerCase().replace(/['’‘"“”]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 }
 
-const ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'H2', 'H3', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'A']);
-
-/** Allow-list sanitizer for editor output (browser only). The backend must sanitize again on save. */
-export function sanitizeHtml(html: string): string {
-  if (typeof window === 'undefined') return html;
-  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
-  const root = doc.body.firstElementChild as HTMLElement;
-  const walk = (node: Element) => {
-    for (const child of [...node.children]) {
-      if (!ALLOWED_TAGS.has(child.tagName)) {
-        child.replaceWith(...child.childNodes);
-        continue;
-      }
-      for (const attr of [...child.attributes]) {
-        const keep = child.tagName === 'A' && attr.name === 'href' && /^(https?:|\/|mailto:)/i.test(attr.value);
-        if (!keep) child.removeAttribute(attr.name);
-      }
-      if (child.tagName === 'A') child.setAttribute('rel', 'noopener noreferrer');
-      walk(child);
-    }
-  };
-  walk(root);
-  return root.innerHTML;
-}
+/** The same allow-list the server applies on every save (src/cms/sanitize.ts); the server sanitises again regardless. */
+export { sanitizeHtml } from '@/cms/sanitize';
 
 export function primaryVersion(article: AdminArticle) {
   return article.versions.en ?? article.versions.bn!;

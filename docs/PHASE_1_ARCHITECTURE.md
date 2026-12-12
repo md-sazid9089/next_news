@@ -105,7 +105,7 @@ Where each rule is enforced:
   - The token sits in the URL fragment, so it never reaches a server log or a Referer header. The page strips it from the address bar and redeems it only on an explicit POST, so a mail scanner that opens the link cannot use it.
 - **Reset.** Applies the full password policy and revokes every session. It does not log the user in, does not touch MFA, and never reactivates suspended or archived accounts.
 - **Lost authenticator.** Sign in with a recovery code, then move to a new phone from My Account. If the codes are lost too, a Super Admin resets MFA; this needs a reason, is audited and emails the user.
-- **Owner lost everything.** `payload run scripts/staff-admin.ts recover-owner --email … --reason …`. This is an offline command needing database credentials; there is no public endpoint, master password or hidden route. It clears MFA, revokes sessions and emails a 15-minute reset link. See `ACCOUNT_RECOVERY_RUNBOOK.md`.
+- **Owner lost everything.** `pnpm staff:admin recover-owner email=… reason="…"`. This is an offline command needing database credentials; there is no public endpoint, master password or hidden route. It clears MFA, revokes sessions and emails a 15-minute reset link. See `ACCOUNT_RECOVERY_RUNBOOK.md`.
 
 ## 7. Email
 
@@ -164,6 +164,6 @@ Preview and production use different values for every secret. Values are trimmed
 
 ## 11. Known limitations
 
-- Email to a real inbox needs the owner to create a Resend account and add DNS records at Hostinger. Until then, production cannot send invitations or reset links. The offline `--link-file` option covers owner activation and recovery.
+- Email to a real inbox needs the owner to create a Resend account and add DNS records at Hostinger. Until then, production cannot send invitations or reset links. The offline `link-file=…` option covers owner activation and recovery.
 - `after()` email sending is best-effort; failures are audited (`email.failed`), not retried in a queue. That suits a free tier with a single newsroom.
 - The access-key gate is defence in depth, not a substitute for individual credentials. It is shared, so rotate it when staff leave.

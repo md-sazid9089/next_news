@@ -65,10 +65,10 @@ Who acts: someone with production database access and the production environment
 2. Run:
 
    ```sh
-   pnpm staff:admin recover-owner --email technicalteam.nextnews@gmail.com --reason "lost phone and recovery codes" --link-file ./owner-reset.txt
+   pnpm staff:admin recover-owner email=technicalteam.nextnews@gmail.com reason="lost phone and recovery codes" link-file=./owner-reset.txt
    ```
 
-   - With email configured, leave out `--link-file` and the reset link is emailed to the owner instead.
+   - With email configured, leave out `link-file=…` and the reset link is emailed to the owner instead.
    - The command:
      - clears two-step verification for that Super Admin only;
      - signs out all their sessions;
@@ -86,7 +86,7 @@ The command refuses accounts that are not active Super Admins. It never reactiva
 Who acts: someone with production database access, as in section 5.
 
 ```sh
-pnpm staff:admin create-key --name "Emergency key 2026-12"
+pnpm staff:admin create-key name="Emergency key 2026-12"
 ```
 
 The key is printed once. Put it straight into the password manager, then sign in and rotate it from **Access Keys** so the printed value stops working.

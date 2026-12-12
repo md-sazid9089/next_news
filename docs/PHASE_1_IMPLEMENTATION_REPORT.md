@@ -43,7 +43,7 @@ Design and dependency choices are in [PHASE_1_ARCHITECTURE.md](PHASE_1_ARCHITECT
 | Code | Done. Resend REST transport, senders `security@` / `newsroom@auth.nextnews.online`, reply-to the technical team, Idempotency-Key, retries, no tracking links. |
 | Preview | `EMAIL_TRANSPORT=test`: an isolated outbox read by the tests. No real email is sent to anyone. |
 | Resend account and `auth.nextnews.online` DNS | **Not done: needs the owner.** Creating an account and changing DNS at Hostinger need the owner's logins. No real delivery has been claimed. |
-| Production | `EMAIL_TRANSPORT` unset, so email is disabled and attempts are audited. Owner activation can use `--link-file` instead. |
+| Production | `EMAIL_TRANSPORT` unset, so email is disabled and attempts are audited. Owner activation can use `link-file=…` instead. |
 
 ## 4. Verification
 
@@ -87,7 +87,7 @@ Resend: the domain `auth.nextnews.online` was added in Resend and its DKIM, SPF 
 Do these yourself. Never paste a password, code, key or link into a chat or an AI assistant.
 
 1. Production variables (distinct from the preview): `STAFF_KEY_PEPPER`, `MFA_ENCRYPTION_KEY`, `AUTH_ORIGIN=https://www.nextnews.online`, `OWNER_EMAIL`. Then set `STAFF_AUTH_MODE=transition` and redeploy.
-2. Run `pnpm staff:admin bootstrap-owner --link-file ./owner-activation.txt` with the production values loaded, or without `--link-file` once Resend works.
+2. Run `pnpm staff:admin bootstrap-owner link-file=./owner-activation.txt` with the production values loaded, or without `link-file=…` once Resend works. Options are written `name=value`: `payload run` drops `--name value` flags before the script sees them.
 3. Open the link, choose your password, set up Google Authenticator and store the ten recovery codes in your password manager. The page shows the first Staff Access Key once; store it too.
 4. Sign in through the new flow, then set `STAFF_AUTH_MODE=staff` and redeploy.
 

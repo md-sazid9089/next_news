@@ -9,7 +9,7 @@ async function published(id: string): Promise<boolean> {
   const needle = `/img/${id}/`;
   for (const locale of ['en', 'bn'] as const) {
     const { articles } = await getContent(locale);
-    if (articles.some((a) => a.image?.src?.startsWith(needle) || JSON.stringify(a.body ?? '').includes(needle))) return true;
+    if (articles.some((a) => a.image?.src?.startsWith(needle) || (a.bodyHtml ?? '').includes(needle))) return true;
   }
   return false;
 }

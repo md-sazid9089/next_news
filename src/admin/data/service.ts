@@ -37,6 +37,14 @@ export function staffImageSrc(src: string): string {
   return src.startsWith('/img/') ? `${apiBase}/api${src}` : src;
 }
 
+/** Body HTML as staff see it in the editor and preview (draft images through the private path), and back. */
+export function staffBodyHtml(html: string): string {
+  return html.replace(/src="\/img\//g, `src="${apiBase}/api/img/`);
+}
+export function storedBodyHtml(html: string): string {
+  return html.split(`src="${apiBase}/api/img/`).join('src="/img/');
+}
+
 const READS = /^(get|list)/;
 
 async function call<T>(method: string, args: unknown[]): Promise<T> {
