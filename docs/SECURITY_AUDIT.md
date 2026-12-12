@@ -35,7 +35,7 @@ Scope: the new staff sign-in, account security, staff and key management, recove
 | Priority | Risk | Recommendation |
 |---|---|---|
 | P0 (until activation) | Production still uses the two shared keys (no per-user identity or MFA). | Owner activation: `transition` → enroll → `staff` ([DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md#staff-authentication-rollout)). |
-| P1 | No verified email domain yet, so production cannot send invitations, reset links or security notices. | Owner: Resend account and the `auth.nextnews.online` DNS records at Hostinger (free tier). Until then `link-file=…` covers owner activation and recovery. |
+| Resolved 12 Dec | Email domain `auth.nextnews.online` verified in Resend (DKIM, SPF via send.auth, DMARC p=none) and a real delivery confirmed. Production sending turns on with `EMAIL_TRANSPORT=resend` at owner activation. | — |
 | P2 | If Have I Been Pwned is unreachable, a password that passes the offline checks is accepted, and the outage is audited (`password.breach-check-unavailable`). | Accepted: failing closed would block resets during an outage. |
 | P2 | Email is sent with `after()` (best-effort, no queue); failures are audited as `email.failed`. | Accepted for a single newsroom on the free tier. |
 | P2 | The Staff Access Key is shared. | Rotate when staff leave; it is defence in depth in front of individual accounts. |
