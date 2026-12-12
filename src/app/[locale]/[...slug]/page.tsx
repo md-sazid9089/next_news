@@ -30,8 +30,17 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const route = resolveRoute(slug, (await getContent(locale)).articles);
   const path = `/${slug.join('/')}`;
   switch (route.kind) {
-    case 'article':
-      return pageMetadata({ title: route.article.headline, description: route.article.summary, path, locale });
+    case 'article': {
+      const other = locale === 'en' ? 'bn' : 'en';
+      const translated = (await getContent(other)).articles.some((a) => a.id === route.article.id);
+      return pageMetadata({
+        title: route.article.headline,
+        description: route.article.summary,
+        path,
+        locale,
+        article: { image: route.article.image, publishedTime: route.article.publishedAt, languages: translated ? ['en', 'bn'] : [locale] },
+      });
+    }
     case 'category': {
       const category = localizeCategory(route.category, locale);
       const sub = category.subcategories.find((s) => s.slug === route.subcategory);

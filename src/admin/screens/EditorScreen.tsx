@@ -14,7 +14,7 @@ import { AdminLink } from '../components/shell/AdminLink';
 import {
   Badge, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, Notice, PageHeader, Select, StatusBadge, Tabs, TextArea, TextInput, statusLabel, ui, useToast,
 } from '../components/ui';
-import { adminService, blankArticle, blankVersion } from '../data/service';
+import { adminService, blankArticle, blankVersion, staffImageSrc } from '../data/service';
 import { useAsync } from '../hooks/useAsync';
 import { LANGS, LANG_LABEL, type AdminArticle, type AdminCategory, type AdminTag, type ArticleStatus, type ArticleVersion, type Lang } from '../types';
 import { attentionIssues, formatDateTime, fromDhakaInput, sanitizeHtml, slugify, stripHtml, toDhakaInput } from '../utils';
@@ -374,7 +374,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
 
           <Card title="Featured image" id="featured-image">
             <div className={ed.imageBox}>
-              {draft.image?.src ? <img src={draft.image.src} alt={draft.image.alt} className={ed.imagePreview} /> : (
+              {draft.image?.src ? <img src={staffImageSrc(draft.image.src)} alt={draft.image.alt} className={ed.imagePreview} /> : (
                 <div className={ed.imageEmpty}><ImagePlus size={22} aria-hidden /> No featured image</div>
               )}
               <div className={s.inlineActions}>

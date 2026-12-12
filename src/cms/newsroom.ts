@@ -7,6 +7,7 @@ import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
 import { findRows, loadDatabase, persist, snapshot, writeRow } from './store';
+import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
 
 type Method = Exclude<keyof AdminContentService, 'uploadMedia'>;
 type ServiceMethod = Exclude<Method, 'listRevisions' | 'listNotifications'>;
@@ -188,6 +189,7 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   input = enforceArticleRules(db, method, input, actor);
   const revisions = method === 'saveArticle' ? stampVersions(db, input[0] as AdminArticle, actor) : [];
   if (method === 'updateMedia') input = [lockMediaFields(db, input[0] as MediaAsset)];
+  if (method === 'deleteMedia') assertUnused(db, String(input[0]));
   const result = await (service[method] as (...a: unknown[]) => Promise<unknown>)(...input);
   if (method === 'getDashboard' && restricted && result && typeof result === 'object') {
     return { ...(result as Record<string, unknown>), activity: [] };
@@ -201,8 +203,28 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   if (method === 'deleteMedia') {
     const cms = await getCms();
     await cms.delete({ collection: 'media-files', where: { key: { equals: String(input[0]) } }, depth: 0, ...txReq() });
+    const removed = before.get(`media:${String(input[0])}`);
+    const cloud = removed ? (JSON.parse(removed) as { cloud?: { publicId: string } }).cloud : undefined;
+    const cfg = cloud ? cloudinaryConfig() : null;
+    if (cloud && cfg) {
+      // Inside the write transaction: if Cloudinary refuses, the record stays and the delete can simply be retried.
+      // "not found" counts as done, so a retry after a half-finished attempt succeeds.
+      await destroy(cfg, cloud.publicId);
+    }
   }
   return result;
+}
+
+/** No deleting an image that any article (draft or live, either language) still uses. */
+function assertUnused(db: Awaited<ReturnType<typeof loadDatabase>>, id: string) {
+  const markers = [`/img/${id}/`, `/media/${id}.`];
+  const users = db.articles.filter((a) =>
+    a.image?.mediaId === id ||
+    markers.some((m) => a.image?.src.startsWith(m) || Object.values(a.versions).some((v) => v?.body.includes(m))),
+  );
+  if (users.length) {
+    throw new AdminServiceError(`This image is used in ${users.length} article(s). Replace it there before deleting it.`, 'conflict');
+  }
 }
 
 const CONTENT_FIELDS = ['headline', 'excerpt', 'body', 'seo'] as const;

@@ -1,6 +1,7 @@
 'use client';
 
 import { Film, GalleryHorizontalEnd, Image as ImageIcon, Search, Trash2, Upload } from 'lucide-react';
+import { staffImageSrc } from '../data/service';
 import { useRef, useState, type DragEvent } from 'react';
 import { useUnsavedChanges } from '../components/shell/AdminContext';
 import { AdminLink } from '../components/shell/AdminLink';
@@ -98,7 +99,7 @@ export function MediaScreen() {
                     <li key={m.id}>
                       <button type="button" className={md.item} onClick={() => setSelected(m)} data-testid="media-item">
                         <span className={md.thumbWrap}>
-                          <img src={m.thumb} alt="" loading="lazy" />
+                          <img src={staffImageSrc(m.thumb)} alt="" loading="lazy" />
                           <span className={md.kind}><Icon size={12} aria-hidden /> {m.kind === 'gallery' ? `${m.photoCount} photos` : m.kind === 'video' ? m.duration : m.format}</span>
                         </span>
                         <span className={md.title}>{m.title}</span>
@@ -171,7 +172,7 @@ function MediaDetails({ asset, onClose, onChanged }: { asset: MediaAsset; onClos
       }>
         <div className={md.details}>
           <div>
-            {asset.kind === 'video' && asset.src.startsWith('blob:') ? <video src={asset.src} controls className={md.preview} /> : <img src={asset.src} alt={draft.alt} className={md.preview} />}
+            {asset.kind === 'video' && asset.src.startsWith('blob:') ? <video src={asset.src} controls className={md.preview} /> : <img src={staffImageSrc(asset.src)} alt={draft.alt} className={md.preview} />}
             <dl className={md.info}>
               <dt>Type</dt><dd>{asset.kind}{asset.photoCount ? ` · ${asset.photoCount} photos` : ''}</dd>
               <dt>Format</dt><dd>{asset.format}</dd>

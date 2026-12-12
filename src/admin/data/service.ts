@@ -32,6 +32,11 @@ async function send<T>(body: BodyInit, headers?: HeadersInit): Promise<T> {
   return payload.result as T;
 }
 
+/** Cloudinary images: staff see drafts through the private console path, which checks their session. */
+export function staffImageSrc(src: string): string {
+  return src.startsWith('/img/') ? `${apiBase}/api${src}` : src;
+}
+
 const READS = /^(get|list)/;
 
 async function call<T>(method: string, args: unknown[]): Promise<T> {
@@ -46,8 +51,42 @@ async function call<T>(method: string, args: unknown[]): Promise<T> {
   return result;
 }
 
+interface UploadTicket { uploadUrl: string; fields: Record<string, string>; assetId: string; maxBytes: number }
+
+/** Sends the file straight to Cloudinary with the server's signed fields. Progress goes to `onProgress` (0–1). */
+function directUpload(ticket: UploadTicket, file: File, onProgress?: (fraction: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(ticket.fields)) form.set(k, v);
+    form.set('file', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', ticket.uploadUrl);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new AdminServiceError('The media service refused that file. Use a JPEG, PNG, WebP or GIF image.', 'validation')));
+    xhr.onerror = () => reject(new AdminServiceError('The upload was interrupted. Check your connection and try again.', 'network'));
+    xhr.send(form);
+  });
+}
+
+let progressListener: ((fraction: number) => void) | undefined;
+/** The Media Library shows upload progress through this. */
+export function onUploadProgress(listener: ((fraction: number) => void) | undefined) {
+  progressListener = listener;
+}
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
 const overrides: Pick<AdminContentService, 'uploadMedia'> = {
   uploadMedia: async (file) => {
+    // Cloudinary when the server has it configured: signed direct upload, then the server verifies what arrived.
+    if (IMAGE_TYPES.includes(file.type)) {
+      const ticket = await call<UploadTicket | null>('mediaUploadTicket', []);
+      if (ticket) {
+        if (file.size > ticket.maxBytes) throw new AdminServiceError('Images must be smaller than 10 MB.', 'validation');
+        await directUpload(ticket, file, progressListener);
+        return call('mediaUploadConfirm', [ticket.assetId, file.name]);
+      }
+    }
     if (file.size > MAX_UPLOAD_BYTES) throw new AdminServiceError('Files must be smaller than 4 MB.', 'validation');
     const form = new FormData();
     form.set('file', file);

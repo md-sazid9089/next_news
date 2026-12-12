@@ -1,5 +1,4 @@
-import Image from 'next/image';
-import { isUpload } from '@/lib/uploads';
+import { SmartImage as Image } from '@/components/common/SmartImage';
 import Link from '@/components/i18n/LocaleLink';
 import type { ArticleImage as ArticleImageData } from '@/types/article';
 import styles from './ArticleImage.module.css';
@@ -27,7 +26,7 @@ export function ArticleImage({ image, aspect, sizes, href, priority, className, 
       fill
       sizes={sizes}
       priority={priority}
-      unoptimized={isUpload(image.src)}
+     
       className={styles.img}
       style={{ objectPosition: image.position ?? 'center' }}
     />

@@ -1,6 +1,7 @@
 'use client';
 
 import { Search } from 'lucide-react';
+import { staffImageSrc } from '../../data/service';
 import { useState } from 'react';
 import { adminService } from '../../data/service';
 import { useAsync, useDebounced } from '../../hooks/useAsync';
@@ -25,7 +26,7 @@ export function MediaPicker({ open, onClose, onPick }: { open: boolean; onClose:
           {media.data.map((m) => (
             <li key={m.id}>
               <button type="button" className={styles.pickerItem} onClick={() => onPick(m)}>
-                <img src={m.thumb} alt="" loading="lazy" />
+                <img src={staffImageSrc(m.thumb)} alt="" loading="lazy" />
                 <span>{m.title}</span>
               </button>
             </li>
