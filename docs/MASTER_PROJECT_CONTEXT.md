@@ -49,7 +49,7 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 |---|---|---|---|
 | 1 Auth & security | Yes (earlier sessions) | Unit 28/28. Earlier staff E2E: 22 passed, 2 skipped. | Preview yes. Production code is present but in `legacy` mode. |
 | 2 Editorial workflow | Review workflow, Publish Both, revisions, notifications, queue polling, Facebook share panel, article OG/hreflang | Typecheck and lint clean, unit tests. **No new E2E yet.** | Branch preview |
-| 3 Cloudinary | Signed upload, verification, private drafts, responsive delivery, safe delete | Unit tests (including Cloudinary's documented signature vector). **Not run against the real account: API key and secret are not configured yet.** | Branch preview (falls back to Postgres uploads) |
+| 3 Cloudinary | Signed upload, verification, private drafts, responsive delivery, safe delete | Unit tests (including Cloudinary's documented signature vector). Live upload, verification, variants and deletion checked against the real account (§10). Browser upload through the console not yet E2E-tested. | Branch preview (falls back to Postgres uploads) |
 
 **Not done yet (honest list):**
 - Rich-text editor upgrade: images in body, tables, embeds, find/replace, fullscreen (Phase 2 §12).
@@ -77,7 +77,7 @@ Preview variables are scoped to the git branch. `claude/project-thread-zgieze` h
 ## 8. Blockers and owner actions
 
 1. Resend: both keys are in Vercel (preview branch and production). Production email stays off until `EMAIL_TRANSPORT=resend` is set as part of owner activation. On 12 Dec the domain was verified and a real test email from security@auth.nextnews.online was delivered to the technical inbox (Resend email id 01a269d5…, events sent and delivered).
-2. Cloudinary API key and secret: `vercel env add CLOUDINARY_API_KEY preview claude/project-thread-zgieze`, then the same for `CLOUDINARY_API_SECRET`. Use separate credentials for production.
+2. Cloudinary: the preview key and secret are in. Production needs its own key (`vercel env add CLOUDINARY_API_KEY production`, then `CLOUDINARY_API_SECRET`) before release.
 3. Owner activation (production Super Admin): see `PHASE_1_IMPLEMENTATION_REPORT.md` §8.
 
 ## 9. Next execution step
@@ -87,3 +87,16 @@ Once the keys are in, redeploy the branch preview. Then:
 2. Upload a real photo and measure bytes, Content-Type and LCP.
 3. Write Playwright specs for submit → request changes → resubmit → approve, publish-conflict 409, and Cloudinary upload/delete.
 4. Then start the rich-text editor work.
+
+## 10. Cloudinary live check (12 Dec 2026, `scripts/cloudinary-smoke.ts`, folder `tnn/preview`)
+
+| Input | Stored master | w480 | w768 | w1200 | og (1200×630) |
+|---|---|---|---|---|---|
+| campus.jpg 1200×800, 204,827 B | 1200×800 (not upscaled), 195,685 B | JPEG 35,343 B | WebP 75,930 B | WebP 153,338 B | JPEG 129,702 B |
+| 4032×3024 JPEG q92, 1,799,092 B | 2400×1800, 407,077 B (−77%) | JPEG 39,325 B | WebP 82,346 B | WebP 148,702 B | JPEG 119,466 B |
+
+- A tampered upload ticket returns 401, and an unsigned URL for the private asset returns 401.
+- Deleting returns `deleted`. A second delete returns `not found`, so retries are idempotent. After deletion the signed URL returns 404.
+- First request for each variant (transform) takes about 0.5–0.7 s. Cached requests take 36–82 ms.
+- `f_auto` served WebP or JPEG. **It did not serve AVIF on this account**, even with `Accept: image/avif`.
+- Delivery headers are `private, immutable, max-age=2592000`. A browser that already loaded an image may keep showing it from its own cache after deletion. New requests get 404.
