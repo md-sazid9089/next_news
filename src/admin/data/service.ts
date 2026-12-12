@@ -82,6 +82,20 @@ export function onUploadProgress(listener: ((fraction: number) => void) | undefi
   progressListener = listener;
 }
 
+/** Cloudinary free-tier figures for the Media Library; null when Cloudinary is not configured or not reachable. */
+export interface MediaUsage {
+  plan?: string;
+  creditsUsed: number | null;
+  creditsLimit: number | null;
+  usedPercent: number | null;
+  storageBytes: number | null;
+  bandwidthBytes: number | null;
+  transformations: number | null;
+  resources: number | null;
+  updatedAt?: string;
+}
+export const mediaUsage = () => call<MediaUsage | null>('mediaUsage', []);
+
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 const overrides: Pick<AdminContentService, 'uploadMedia'> = {

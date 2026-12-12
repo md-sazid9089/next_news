@@ -20,6 +20,11 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'mobile', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    // Suites that write shared preview content run once, on desktop; they check phone layouts with their own viewports.
+    {
+      name: 'mobile',
+      use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+      testIgnore: [/workflow\.spec\.ts/, /editor-body\.spec\.ts/, /recovery-drill\.spec\.ts/],
+    },
   ],
 });

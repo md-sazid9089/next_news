@@ -98,6 +98,8 @@ jobs:
           E2E_TOTP_SUPER: ${{ secrets.PREVIEW_E2E_TOTP_SUPER }}
           E2E_TOTP_EDITOR: ${{ secrets.PREVIEW_E2E_TOTP_EDITOR }}
           E2E_MAILBOX_SECRET: ${{ secrets.PREVIEW_E2E_MAILBOX_SECRET }}
+          # Fixtures such as the sample photo for the upload test.
+          REPO_DIR: ${{ github.workspace }}
         run: npx playwright test --reporter=list --trace=retain-on-failure ${GREP:+--grep "$GREP"}
 
       # Failure screenshots and traces of the public pages only: admin traces would record keys, passwords and codes.

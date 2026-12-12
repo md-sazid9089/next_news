@@ -19,6 +19,7 @@
     "test:unit": "node --test tests/unit/",
     "test:integration": "payload run tests/integration/staff-auth.ts",
     "staff:admin": "payload run scripts/staff-admin.ts",
+    "media:migrate": "payload run scripts/migrate-media.ts",
     "db:migrate": "payload migrate",
     "db:setup": "payload migrate && payload run scripts/seed.ts",
     "vercel-build": "node scripts/vercel-build.mjs"

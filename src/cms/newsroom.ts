@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService, type ArticleRevision, type NewsroomNotification } from '@/admin/data/contract';
 import { createAdminService } from '@/admin/data/logic';
-import type { AdminArticle, AdminCategory, AdminTag, ArticleVersion, Campaign, HomepageConfig, Lang, MediaAsset, SiteSettings } from '@/admin/types';
+import type { AdminArticle, AdminCategory, AdminTag, ArticleVersion, Campaign, CropBox, FocalPoint, HomepageConfig, Lang, MediaAsset, SiteSettings } from '@/admin/types';
 import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
 import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle, type Role } from '@/staff/rbac';
 import { getCms, txReq, withWriteLock } from './client';
@@ -36,6 +36,19 @@ const LINK = /^(https:\/\/[^\s"'<>]{1,500}|\/(?![/\\])[^\s"'<>]{0,300})$/;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 5000): v is string => typeof v === 'string' && v.length <= max;
 const optStr = (v: unknown, max = 5000) => v === undefined || str(v, max);
+const fraction = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+const round = (n: number) => Math.round(n * 1000) / 1000;
+/** A focal point as fractions of the image; anything malformed is dropped rather than stored. */
+export function cleanFocal(v: unknown): FocalPoint | undefined {
+  return isObject(v) && fraction(v.x) && fraction(v.y) ? { x: round(v.x), y: round(v.y) } : undefined;
+}
+/** A crop box as fractions; it must stay inside the image and keep at least 5% of each side. */
+export function cleanCrop(v: unknown): CropBox | undefined {
+  if (!isObject(v) || !fraction(v.x) || !fraction(v.y) || !fraction(v.w) || !fraction(v.h)) return undefined;
+  if (v.w < 0.05 || v.h < 0.05 || v.x + v.w > 1.0005 || v.y + v.h > 1.0005) return undefined;
+  if (v.x === 0 && v.y === 0 && v.w === 1 && v.h === 1) return undefined;
+  return { x: round(v.x), y: round(v.y), w: round(Math.min(v.w, 1 - v.x)), h: round(Math.min(v.h, 1 - v.y)) };
+}
 const isDate = (v: unknown) => v === undefined || (str(v, 40) && !Number.isNaN(Date.parse(v)));
 
 /** Never trust the browser: check the shape and rebuild every body before it is stored. */
@@ -46,9 +59,18 @@ function cleanArticle(input: unknown): AdminArticle {
   if (!Array.isArray(article.tags) || !article.tags.every((t) => str(t, 80))) throw invalid('article');
   if (article.image !== null) {
     const image = article.image;
-    if (!isObject(image) || !str(image.src) || !LOCAL_SRC.test(image.src) || !str(image.alt, 500) || !str(image.caption, 1000) || !str(image.credit, 200)) {
+    if (!isObject(image) || !str(image.src) || !LOCAL_SRC.test(image.src) || !str(image.alt, 500) || !str(image.caption, 1000) || !str(image.credit, 200)
+      || !optStr(image.altBn, 500) || !optStr(image.captionBn, 1000) || !optStr(image.mediaId, 80)) {
       throw new AdminServiceError('Choose the featured image from the Media Library.', 'validation');
     }
+    // Rebuilt field by field, so nothing else the browser sends is stored.
+    article.image = {
+      ...(image.mediaId ? { mediaId: image.mediaId } : {}),
+      src: image.src, alt: image.alt, caption: image.caption, credit: image.credit,
+      ...(image.altBn ? { altBn: image.altBn } : {}),
+      ...(image.captionBn ? { captionBn: image.captionBn } : {}),
+      ...(cleanFocal(image.focal) ? { focal: cleanFocal(image.focal)! } : {}),
+    };
   }
   for (const [lang, version] of Object.entries(article.versions)) {
     if (!(LANGS as readonly string[]).includes(lang) || !isObject(version)) throw invalid('article');
@@ -69,7 +91,11 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
       return [cleanArticle(first), str(second, 200) ? second : ''];
     case 'updateMedia': {
       const m = first as MediaAsset;
-      if (!isObject(m) || !str(m.id, 80) || !str(m.title, 200) || !str(m.alt, 500) || !str(m.caption, 1000) || !str(m.credit, 200)) throw invalid('media item');
+      if (!isObject(m) || !str(m.id, 80) || !str(m.title, 200) || !str(m.alt, 500) || !str(m.caption, 1000) || !str(m.credit, 200)
+        || !optStr(m.altBn, 500) || !optStr(m.captionBn, 1000)) throw invalid('media item');
+      if ((m.focal !== undefined && !cleanFocal(m.focal)) || (m.crop !== undefined && !cleanCrop(m.crop) && !(isObject(m.crop) && m.crop.w === 1 && m.crop.h === 1))) {
+        throw new AdminServiceError('The crop or focal point is outside the image.', 'validation');
+      }
       return [m];
     }
     case 'saveCategory': {
@@ -115,7 +141,14 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
 function lockMediaFields(db: Awaited<ReturnType<typeof loadDatabase>>, incoming: MediaAsset): MediaAsset {
   const current = db.media.find((m) => m.id === incoming.id);
   if (!current) throw new AdminServiceError('Media item not found.', 'not-found');
-  return { ...current, title: incoming.title, alt: incoming.alt, caption: incoming.caption, credit: incoming.credit };
+  const next: MediaAsset = { ...current, title: incoming.title, alt: incoming.alt, caption: incoming.caption, credit: incoming.credit };
+  next.altBn = incoming.altBn || undefined;
+  next.captionBn = incoming.captionBn || undefined;
+  next.focal = cleanFocal(incoming.focal);
+  // Cropping changes what Cloudinary serves, so only Cloudinary images can be cropped.
+  next.crop = (current as { cloud?: unknown }).cloud ? cleanCrop(incoming.crop) : undefined;
+  for (const key of ['altBn', 'captionBn', 'focal', 'crop'] as const) if (next[key] === undefined) delete next[key];
+  return next;
 }
 
 /** Who is calling: the role decides which methods run; the user id decides article ownership. */

@@ -38,12 +38,21 @@ export interface ArticleVersion {
   reviewNote?: string;
 }
 
+/** A point or box on the stored image, as fractions (0–1) of its width and height. */
+export interface FocalPoint { x: number; y: number }
+export interface CropBox { x: number; y: number; w: number; h: number }
+
 export interface FeaturedImage {
   mediaId?: string;
   src: string;
+  /** English alt text and caption; the Bangla page uses altBn / captionBn when they are filled in. */
   alt: string;
   caption: string;
+  altBn?: string;
+  captionBn?: string;
   credit: string;
+  /** Copied from the Media Library when the image is chosen; keeps the subject in view on cropped cards. */
+  focal?: FocalPoint;
 }
 
 export interface AdminArticle {
@@ -113,7 +122,13 @@ export interface MediaAsset {
   thumb: string;
   alt: string;
   caption: string;
+  altBn?: string;
+  captionBn?: string;
   credit: string;
+  /** Where the subject is; cards and social previews crop around it. */
+  focal?: FocalPoint;
+  /** Optional crop applied to every size served (Cloudinary images only). */
+  crop?: CropBox;
   width: number;
   height: number;
   sizeKb: number;

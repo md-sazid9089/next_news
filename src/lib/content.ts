@@ -60,9 +60,11 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | nu
   const image = record.image?.src
     ? {
         src: record.image.src,
-        alt: record.image.alt,
-        caption: record.image.caption || undefined,
-        position: extra?.image.src === record.image.src ? extra.image.position : undefined,
+        alt: (lang === 'bn' && record.image.altBn) || record.image.alt,
+        caption: (lang === 'bn' && record.image.captionBn) || record.image.caption || undefined,
+        position: record.image.focal
+          ? `${Math.round(record.image.focal.x * 100)}% ${Math.round(record.image.focal.y * 100)}%`
+          : extra?.image.src === record.image.src ? extra.image.position : undefined,
       }
     : { src: FALLBACK_IMAGE, alt: '' };
   const breaking = Boolean(record.breaking?.active && (!record.breaking.expiresAt || Date.parse(record.breaking.expiresAt) > Date.now()));

@@ -175,3 +175,68 @@ test('readers get sanitised tables, embeds and responsive body images; everythin
     console.log('No Cloudinary image in the preview Media Library; body-image checks skipped');
   }
 });
+
+test('desktop edits English and Bangla side by side; phones use tabs', async ({ browser }) => {
+  await editor.goto(`${ADMIN}/articles/${id}`);
+  const both = editor.getByTestId('side-by-side');
+  await expect(both).toBeVisible();
+  await expect(both.getByRole('region', { name: 'English version' })).toBeVisible();
+  await expect(both.getByRole('region', { name: 'Bangla version' })).toBeVisible();
+  await editor.getByTestId('toggle-side-by-side').click();
+  await expect(both).toHaveCount(0);
+  await expect(editor.getByRole('tab', { name: /English/ })).toBeVisible();
+  await editor.getByTestId('toggle-side-by-side').click();
+  await expect(editor.getByTestId('side-by-side')).toBeVisible();
+  const phone = await as(browser, 'editor', { width: 390, height: 844 });
+  await phone.goto(`${ADMIN}/articles/${id}`);
+  await expect(phone.getByRole('tab', { name: /Bangla/ })).toBeVisible();
+  await expect(phone.getByTestId('side-by-side')).toHaveCount(0);
+  await phone.context().close();
+});
+
+test('crop, focal point, Bangla alt text and caption reach readers; usage panel shows', async ({ page }) => {
+  test.skip(!uploaded, 'Needs the Cloudinary upload from the earlier test');
+  const asset = uploaded!;
+  expect((await call(editor, 'updateMedia', [{ ...asset, crop: { x: 0.9, y: 0, w: 0.5, h: 0.5 } }])).status).toBe(400);
+  const framed = await call(editor, 'updateMedia', [{ ...asset, alt: 'QA campus', altBn: 'কিউএ ক্যাম্পাস', captionBn: 'বাংলা ক্যাপশন', focal: { x: 0.3, y: 0.4 }, crop: { x: 0.1, y: 0.1, w: 0.6, h: 0.6 } }]);
+  expect(framed.status).toBe(200);
+  expect(framed.result.crop).toEqual({ x: 0.1, y: 0.1, w: 0.6, h: 0.6 });
+
+  // The social image is cropped, then filled around the focal point, and Cloudinary accepts the signed address.
+  const og = await editor.request.get(`${ADMIN}/api/img/${asset.id}/og`, { maxRedirects: 0 });
+  const location = og.headers()['location'] ?? '';
+  expect(location).toContain('c_crop,h_');
+  expect(location).toContain('g_xy_center');
+  const served = await editor.request.get(location);
+  expect(served.status()).toBe(200);
+  expect(served.headers()['content-type']).toContain('image/jpeg');
+  const uncropped = await editor.request.get(`${ADMIN}/api/img/${asset.id}/w480?uncropped`, { maxRedirects: 0 });
+  expect(uncropped.headers()['location']).not.toContain('c_crop');
+
+  // Featured image with Bangla text, on an article that now has both languages.
+  const current = (await call(editor, 'getArticle', [id])).result;
+  const bn = { ...current.versions.en, headline: `কিউএ ${stamp}`, excerpt: 'বাংলা সারাংশ', body: '<p>বাংলা লেখা।</p>', status: 'draft', seo: { ...current.versions.en.seo, metaTitle: `কিউএ ${stamp}` } };
+  const image = { mediaId: asset.id, src: asset.src, alt: 'QA campus', caption: 'English caption', credit: 'QA', altBn: 'কিউএ ক্যাম্পাস', captionBn: 'বাংলা ক্যাপশন', focal: { x: 0.3, y: 0.4 } };
+  const saved = await call(editor, 'saveArticle', [{ ...current, image, versions: { ...current.versions, bn } }, 'QA']);
+  expect(saved.status).toBe(200);
+  expect((await call(editor, 'setVersionStatus', [id, 'bn', 'published', null, saved.result.versions.bn.updatedAt])).status).toBe(200);
+
+  await expect.poll(async () => (await page.goto(`/bn${publicPath}`, { waitUntil: 'commit' }))?.status(), { timeout: 15_000 }).toBe(200);
+  await expect(page.locator('img[alt="কিউএ ক্যাম্পাস"]').first()).toBeVisible();
+  await expect(page.getByText('বাংলা ক্যাপশন').first()).toBeVisible();
+  await page.goto(publicPath);
+  const hero = page.locator('img[alt="QA campus"]').first();
+  await expect(hero).toBeVisible();
+  expect(await hero.evaluate((el) => getComputedStyle(el).objectPosition)).toBe('30% 40%');
+
+  await editor.goto(`${ADMIN}/media`);
+  await expect(editor.getByTestId('media-usage')).toBeVisible({ timeout: 20_000 });
+  await expect(editor.getByTestId('media-usage')).toContainText('Storage');
+});
+
+test('deleted images stop reaching readers: the public redirect is never kept by browsers', async ({ page }) => {
+  test.skip(!uploaded, 'Needs the Cloudinary upload from the earlier test');
+  const res = await page.request.get(`/img/${uploaded!.id}/w480`, { maxRedirects: 0 });
+  expect(res.status()).toBe(302);
+  expect(res.headers()['cache-control']).toBe('public, max-age=0, must-revalidate');
+});

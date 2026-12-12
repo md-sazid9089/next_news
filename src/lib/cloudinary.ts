@@ -52,12 +52,41 @@ export function signDelivery(toSign: string, secret: string): string {
   return createHash('sha1').update(toSign + secret).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').slice(0, 8);
 }
 
-export const variantTransformation = (variant: Variant): string =>
-  // Facebook previews get an explicit JPEG at 1200x630 instead of format negotiation.
-  variant === 'og' ? 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg' : `c_limit,w_${variant.slice(1)},q_auto,f_auto`;
+/** Editorial choices for one image: crop box and focal point as fractions of the stored master, plus its size. */
+export interface ImageEdit {
+  width: number;
+  height: number;
+  crop?: { x: number; y: number; w: number; h: number };
+  focal?: { x: number; y: number };
+}
 
-export function signedUrl(cfg: CloudinaryConfig, publicId: string, version: number, variant: Variant): string {
-  const transformation = variantTransformation(variant);
+const px = (n: number) => Math.max(0, Math.round(n));
+
+/**
+ * The Cloudinary transformation for a variant. A crop (in master pixels) comes first, so every size shows the same
+ * framing; the 1200×630 social image then fills around the focal point (or Cloudinary's automatic subject detection).
+ */
+export function variantTransformation(variant: Variant, edit?: ImageEdit): string {
+  const steps: string[] = [];
+  const crop = edit?.crop && edit.width > 0 && edit.height > 0 ? edit.crop : undefined;
+  const box = crop
+    ? { x: px(crop.x * edit!.width), y: px(crop.y * edit!.height), w: Math.max(1, px(crop.w * edit!.width)), h: Math.max(1, px(crop.h * edit!.height)) }
+    : { x: 0, y: 0, w: edit?.width ?? 0, h: edit?.height ?? 0 };
+  if (crop) steps.push(`c_crop,h_${box.h},w_${box.w},x_${box.x},y_${box.y}`);
+  if (variant === 'og') {
+    // Facebook previews get an explicit JPEG at 1200x630 instead of format negotiation.
+    const focal = edit?.focal && box.w > 0 && box.h > 0 ? edit.focal : undefined;
+    const fx = focal ? Math.min(box.w, Math.max(0, px(focal.x * edit!.width - box.x))) : 0;
+    const fy = focal ? Math.min(box.h, Math.max(0, px(focal.y * edit!.height - box.y))) : 0;
+    steps.push(focal ? `c_fill,g_xy_center,h_630,q_auto,w_1200,x_${fx},y_${fy},f_jpg` : 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg');
+  } else {
+    steps.push(`c_limit,w_${variant.slice(1)},q_auto,f_auto`);
+  }
+  return steps.join('/');
+}
+
+export function signedUrl(cfg: CloudinaryConfig, publicId: string, version: number, variant: Variant, edit?: ImageEdit): string {
+  const transformation = variantTransformation(variant, edit);
   const signature = signDelivery(`${transformation}/v${version}/${publicId}`, cfg.apiSecret);
   return `https://res.cloudinary.com/${cfg.cloudName}/image/authenticated/s--${signature}--/${transformation}/v${version}/${publicId}`;
 }
@@ -137,7 +166,7 @@ export async function destroy(cfg: CloudinaryConfig, publicId: string): Promise<
 }
 
 /** Usage figures from Cloudinary's own Admin API, for the Media Library's free-tier summary. */
-export async function usage(cfg: CloudinaryConfig): Promise<{ credits?: { usage: number; limit: number; used_percent: number }; storage?: { usage: number }; bandwidth?: { usage: number }; transformations?: { usage: number } } | null> {
+export async function usage(cfg: CloudinaryConfig): Promise<{ plan?: string; last_updated?: string; resources?: number; credits?: { usage: number; limit: number; used_percent: number }; storage?: { usage: number }; bandwidth?: { usage: number }; transformations?: { usage: number } } | null> {
   const response = await fetch(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/usage`, { headers: { Authorization: auth(cfg) }, cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   return response.ok ? response.json() : null;
 }

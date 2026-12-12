@@ -7,7 +7,7 @@ import { hasDatabase } from '@/cms/client';
 import { isMethod, isWrite, runNewsroom, uploadMedia, type NewsroomActor } from '@/cms/newsroom';
 import { clearContentCache } from '@/lib/content';
 import { allowed, requestPrincipal, type Principal } from '@/staff/principal';
-import { cloudinaryConfig, uploadTicket } from '@/lib/cloudinary';
+import { cloudinaryConfig, uploadTicket, usage } from '@/lib/cloudinary';
 import { confirmCloudUpload } from '@/cms/cloudMedia';
 import { takeUploadSlot } from '@/cms/uploadLimits';
 
@@ -64,6 +64,26 @@ export async function POST(request: NextRequest) {
       const asset = await confirmCloudUpload(cfg, String(assetId ?? ''), String(title ?? ''), actor.userId);
       publish();
       return reply({ result: asset });
+    }
+    // Free-tier usage from Cloudinary's Admin API, for the Media Library summary. Figures only; nothing secret.
+    if (body?.method === 'mediaUsage') {
+      if (!allowed(principal, 'media.manage')) return fail('Your role does not allow that action.', 'forbidden');
+      const cfg = cloudinaryConfig();
+      const raw = cfg ? await usage(cfg).catch(() => null) : null;
+      if (!raw) return reply({ result: null });
+      return reply({
+        result: {
+          plan: typeof raw.plan === 'string' ? raw.plan : undefined,
+          creditsUsed: raw.credits?.usage ?? null,
+          creditsLimit: raw.credits?.limit ?? null,
+          usedPercent: raw.credits?.used_percent ?? null,
+          storageBytes: raw.storage?.usage ?? null,
+          bandwidthBytes: raw.bandwidth?.usage ?? null,
+          transformations: raw.transformations?.usage ?? null,
+          resources: raw.resources ?? null,
+          updatedAt: typeof raw.last_updated === 'string' ? raw.last_updated : undefined,
+        },
+      });
     }
     if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
     // JSON turns omitted trailing arguments into null; the service expects undefined.

@@ -137,3 +137,12 @@ The command took about 16 s, including container start. Afterwards `seed-e2e` re
 - Phone (390 px): essentials shown, the rest behind More, no sideways scroll.
 - A real photo uploaded through the Media Library goes straight to Cloudinary (the browser posts to api.cloudinary.com; it appeared in the library about 5.3 s later). Staff see it (302), readers get 404 until a published story uses it.
 - After publishing: table, youtube-nocookie and Facebook plugin iframes, body image with `srcset` and lazy loading served to readers (302). A raw iframe, script and outside image were stripped and no script ran. Deleting the image removed it (private address 404).
+
+## 14. Remaining Phase 1–3 items (12 Dec 2026)
+
+- Editor: English and Bangla side by side on desktop (≥1100 px, toggle remembered per device); tabs on phones. SEO cards per language.
+- Media Library: focal point (tap) and crop (drag, Cloudinary images only) via `FramingTool`; Cloudinary applies the crop to every size and fills the 1200×630 social image around the focal point. Featured images and media items have Bangla alt text and caption; the Bangla page uses them.
+- Cloudinary usage panel in the Media Library (editors and above), from Cloudinary's usage API.
+- Deleted images: the public `/img` redirect is `max-age=0, must-revalidate` for browsers and 60 s at Vercel's CDN, so a deletion reaches every reader within about a minute.
+- `pnpm media:migrate` (dry run by default; `apply=yes`, optional `delete-old=yes`) moves Postgres uploads to Cloudinary and rewrites article references. Tested locally end to end. The preview has no Postgres uploads (its 38 images are bundled site files). Production count not yet checked.
+- Preview E2E test password rotated and test accounts re-seeded; CI secrets `PREVIEW_ADMIN_PATH` and `PREVIEW_E2E_*` set in GitHub. The unused Resend keys were already deleted (only the preview v3 and production keys remain).

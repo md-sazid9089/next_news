@@ -185,6 +185,12 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     const index = store.findIndex((m) => m.id === asset.id);
     if (index === -1) throw new AdminServiceError('Media item not found.', 'not-found');
     store[index] = clone(asset);
+    // Cards crop featured images around the focal point, so keep articles that use this image in step.
+    for (const article of database().articles) {
+      if (article.image?.mediaId !== asset.id) continue;
+      if (asset.focal) article.image.focal = { ...asset.focal };
+      else delete article.image.focal;
+    }
     log('media', asset.title, 'Details updated');
     return clone(asset);
   }, { read: false }),

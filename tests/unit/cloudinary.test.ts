@@ -43,4 +43,16 @@ describe('cloudinary', () => {
     assert.equal(nearestWidth(500), 640);
     assert.equal(nearestWidth(3840), 1600);
   });
+
+  it('applies the crop before every size and fills the social image around the focal point', () => {
+    const edit = { width: 2000, height: 1000, crop: { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }, focal: { x: 0.3, y: 0.5 } };
+    assert.equal(variantTransformation('w640', edit), 'c_crop,h_600,w_1000,x_200,y_200/c_limit,w_640,q_auto,f_auto');
+    // Focal point (600, 500) in the master is (400, 300) inside the crop.
+    assert.equal(variantTransformation('og', edit), 'c_crop,h_600,w_1000,x_200,y_200/c_fill,g_xy_center,h_630,q_auto,w_1200,x_400,y_300,f_jpg');
+    assert.equal(variantTransformation('og', { width: 2000, height: 1000, focal: { x: 0.5, y: 0.25 } }), 'c_fill,g_xy_center,h_630,q_auto,w_1200,x_1000,y_250,f_jpg');
+    // A focal point outside the crop is clamped to its edge.
+    assert.match(variantTransformation('og', { ...edit, focal: { x: 0.95, y: 0.05 } }), /x_1000,y_0,f_jpg$/);
+    const cfg = cloudinaryConfig(ENV)!;
+    assert.notEqual(signedUrl(cfg, 'p', 1, 'w640', edit), signedUrl(cfg, 'p', 1, 'w640'));
+  });
 });
