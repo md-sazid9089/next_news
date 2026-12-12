@@ -3,10 +3,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { AdminServiceError } from '@/admin/data/contract';
 import { adminBasePath } from '@/admin/server/config';
 import { sameOrigin } from '@/admin/server/request';
-import { SESSION_COOKIE, verifyToken } from '@/admin/server/session';
 import { hasDatabase } from '@/cms/client';
-import { isMethod, isWrite, runNewsroom, uploadMedia } from '@/cms/newsroom';
+import { isMethod, isWrite, runNewsroom, uploadMedia, type NewsroomActor } from '@/cms/newsroom';
 import { clearContentCache } from '@/lib/content';
+import { allowed, requestPrincipal, type Principal } from '@/staff/principal';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 /** A 4 MB upload plus multipart framing. */
 const MAX_REQUEST_BYTES = 4.5 * 1024 * 1024;
 const NO_STORE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
-const STATUS: Record<AdminServiceError['code'], number> = { validation: 400, conflict: 409, 'not-found': 404, 'session-expired': 401, network: 502 };
+const STATUS: Record<AdminServiceError['code'], number> = { validation: 400, conflict: 409, 'not-found': 404, 'session-expired': 401, forbidden: 403, network: 502 };
 
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
 const fail = (error: string, code: AdminServiceError['code'], status = STATUS[code]) => reply({ error, code }, status);
@@ -27,9 +27,15 @@ function publish() {
 export async function POST(request: NextRequest) {
   if (!adminBasePath()) return reply({ error: 'not-found' }, 404);
   if (!sameOrigin(request)) return reply({ error: 'forbidden' }, 403);
-  if (!verifyToken(request.cookies.get(SESSION_COOKIE)?.value, 'session')) {
-    return fail('Your session has expired. Sign in again.', 'session-expired');
+  let principal: Principal | null;
+  try {
+    principal = await requestPrincipal(request);
+  } catch {
+    // The session store is unreachable: refuse rather than guess.
+    return fail('The newsroom service is temporarily unavailable.', 'network', 503);
   }
+  if (!principal) return fail('Your session has expired. Sign in again.', 'session-expired');
+  const actor: NewsroomActor = { role: principal.role, userId: principal.kind === 'staff' ? principal.session.userId : null };
   if (!hasDatabase()) return fail('No database is configured for the newsroom.', 'network', 503);
   // Vercel caps bodies at 4.5 MB; reject anything larger before reading it.
   if (Number(request.headers.get('content-length') ?? 0) > MAX_REQUEST_BYTES) return fail('That request is too large.', 'validation', 413);
@@ -37,6 +43,7 @@ export async function POST(request: NextRequest) {
   try {
     if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
       const file = (await request.formData()).get('file');
+      if (!allowed(principal, 'media.upload')) return fail('Your role does not allow that action.', 'forbidden');
       if (!(file instanceof File)) return fail('Choose a file to upload.', 'validation');
       return reply({ result: await uploadMedia(file) });
     }
@@ -44,7 +51,7 @@ export async function POST(request: NextRequest) {
     if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
     // JSON turns omitted trailing arguments into null; the service expects undefined.
     const args = body.args.map((a) => (a === null ? undefined : a));
-    const result = await runNewsroom(body.method, args);
+    const result = await runNewsroom(body.method, args, actor);
     if (isWrite(body.method)) publish();
     return reply({ result: result ?? null });
   } catch (error) {

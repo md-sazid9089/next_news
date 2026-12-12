@@ -5,16 +5,17 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { setAdminApiBase } from '../../data/service';
 import { Button, ButtonLink, Modal, ToastProvider } from '../ui';
-import { AdminProvider, useAdmin } from './AdminContext';
+import { ROLE_LABELS } from '@/staff/rbac';
+import { AdminProvider, useAdmin, type ConsolePrincipal } from './AdminContext';
 import { AdminLink } from './AdminLink';
-import { NAV_GROUPS, activeNav } from './nav';
+import { NAV_GROUPS, activeNav, navPermission } from './nav';
 import styles from './shell.module.css';
 
-export function AdminShell({ basePath, sessionExpiresAt, children }: { basePath: string; sessionExpiresAt: number; children: ReactNode }) {
+export function AdminShell({ basePath, principal, children }: { basePath: string; principal: ConsolePrincipal; children: ReactNode }) {
   // Set during render so it is in place before any screen's data effect runs.
   setAdminApiBase(basePath);
   return (
-    <AdminProvider basePath={basePath} sessionExpiresAt={sessionExpiresAt}>
+    <AdminProvider basePath={basePath} principal={principal}>
       <ToastProvider>
         <ShellFrame>{children}</ShellFrame>
       </ToastProvider>
@@ -23,7 +24,9 @@ export function AdminShell({ basePath, sessionExpiresAt, children }: { basePath:
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {
-  const { basePath } = useAdmin();
+  const { basePath, principal, can } = useAdmin();
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => can(navPermission(i)) && (!i.staffOnly || principal.kind === 'staff')) })).filter((g) => g.items.length > 0);
+  const initials = principal.kind === 'staff' ? principal.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : 'SA';
   const pathname = usePathname();
   const relative = pathname.slice(basePath.length) || '/';
   const current = activeNav(relative);
@@ -53,7 +56,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
           </button>
         </div>
         <nav className={styles.nav}>
-          {NAV_GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.label} className={styles.navGroup}>
               <p className={styles.navLabel}>{group.label}</p>
               <ul>
@@ -74,10 +77,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className={styles.account}>
-          <span className={styles.avatar} aria-hidden>SA</span>
-          <span className={styles.accountText}>
-            <strong>Super Admin</strong>
-            <span>Full system access</span>
+          <span className={styles.avatar} aria-hidden>{initials}</span>
+          <span className={styles.accountText} data-testid="console-identity">
+            <strong>{principal.kind === 'staff' ? principal.name : 'Super Admin'}</strong>
+            <span>{principal.kind === 'staff' ? ROLE_LABELS[principal.role] : 'Shared-key session'}</span>
           </span>
         </div>
       </aside>
@@ -111,7 +114,8 @@ function ShellFrame({ children }: { children: ReactNode }) {
 }
 
 function NewArticleButton() {
-  const { href, navigate } = useAdmin();
+  const { href, navigate, can } = useAdmin();
+  if (!can('article.write-own')) return null;
   return (
     <Button variant="primary" size="sm" icon={<Plus size={15} aria-hidden />} onClick={() => navigate(href('/articles/new'))} className={styles.hideXs}>
       New article
@@ -149,7 +153,7 @@ function SignOutButton() {
         }
       >
         <p style={{ margin: 0, color: 'var(--a-text-2)' }}>
-          {isDirty() ? 'You have unsaved changes on this screen. They will be lost when you sign out.' : 'Your session will end and both keys will be required to sign in again.'}
+          {isDirty() ? 'You have unsaved changes on this screen. They will be lost when you sign out.' : 'Your session will end on this device. You will need the Staff Access Key and your sign-in details again.'}
         </p>
       </Modal>
     </>
@@ -227,7 +231,7 @@ function SessionExpiredDialog() {
       footer={<Button variant="primary" onClick={() => window.location.replace(`${href()}?reason=expired`)} data-autofocus>Sign in again</Button>}
     >
       <p style={{ margin: 0, color: 'var(--a-text-2)' }}>
-        For security, console sessions end after 8 hours or when signed out elsewhere. Changes that were not saved could not be sent to the server.
+        For security, console sessions end after 8 hours, after 30 minutes without activity, or when signed out elsewhere. Changes that were not saved could not be sent to the server.
       </p>
     </Modal>
   );

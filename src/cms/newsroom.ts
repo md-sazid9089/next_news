@@ -3,6 +3,7 @@ import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService } from '@
 import { createAdminService } from '@/admin/data/logic';
 import type { AdminArticle, AdminCategory, AdminTag, Campaign, HomepageConfig, MediaAsset, SiteSettings } from '@/admin/types';
 import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
+import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle, type Role } from '@/staff/rbac';
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
 import { loadDatabase, persist, snapshot, writeRow } from './store';
@@ -112,9 +113,57 @@ function lockMediaFields(db: Awaited<ReturnType<typeof loadDatabase>>, incoming:
   return { ...current, title: incoming.title, alt: incoming.alt, caption: incoming.caption, credit: incoming.credit };
 }
 
-async function run(method: Method, input: unknown[]): Promise<unknown> {
+/** Who is calling: the role decides which methods run; the user id decides article ownership. */
+export interface NewsroomActor {
+  role: Role;
+  /** Staff account id; null for the legacy shared-key session (treated as a Super Admin without an identity). */
+  userId: string | null;
+}
+
+const forbidden = () => new AdminServiceError('Your role does not allow that action.', 'forbidden');
+const UUID = /^[0-9a-f-]{36}$/;
+
+/**
+ * Ownership rules. Journalists only see and edit their own or assigned stories, only while every version is a draft or
+ * ready for review, and can only set those two statuses. Owner and assignees are always taken from the stored article or
+ * the caller's identity, never from the browser; only editors and above may change assignees.
+ */
+function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, method: Method, input: unknown[], actor: NewsroomActor): unknown[] {
+  const journalist = !can(actor.role, 'article.write-any');
+  if (method === 'saveArticle') {
+    const incoming = input[0] as AdminArticle;
+    const stored = db.articles.find((a) => a.id === incoming.id);
+    if (journalist) {
+      if (!actor.userId) throw forbidden();
+      if (stored && !journalistMayEdit(actor.userId, stored)) throw forbidden();
+      if (Object.values(incoming.versions).some((v) => v && !(JOURNALIST_STATUSES as readonly string[]).includes(v.status))) {
+        throw new AdminServiceError('Journalists can save drafts or mark them ready for review; an editor publishes.', 'forbidden');
+      }
+    }
+    incoming.ownerId = stored ? stored.ownerId : (actor.userId ?? undefined);
+    if (!incoming.ownerId) delete incoming.ownerId;
+    const requested = Array.isArray(incoming.assignees) ? incoming.assignees.filter((a): a is string => typeof a === 'string' && UUID.test(a)).slice(0, 20) : [];
+    incoming.assignees = can(actor.role, 'article.assign') ? requested : (stored?.assignees ?? []);
+    return [incoming, input[1]];
+  }
+  if (method === 'setVersionStatus' && journalist) {
+    const stored = db.articles.find((a) => a.id === input[0]);
+    if (!actor.userId || !stored || !journalistMayEdit(actor.userId, stored)) throw forbidden();
+    if (!(JOURNALIST_STATUSES as readonly string[]).includes(String(input[2]))) {
+      throw new AdminServiceError('Journalists can mark a story ready for review; an editor publishes or schedules it.', 'forbidden');
+    }
+  }
+  return input;
+}
+
+async function run(method: Method, input: unknown[], actor: NewsroomActor): Promise<unknown> {
   const db = await loadDatabase();
   const before = snapshot(db);
+  const restricted = !can(actor.role, 'article.write-any');
+  if (restricted && !isWrite(method)) {
+    // Reads only: journalists see their own and assigned stories. (Never filtered before a write, which would look like deletions.)
+    db.articles = db.articles.filter((a) => actor.userId !== null && ownsArticle(actor.userId, a));
+  }
   const service = createAdminService(db);
   if (method === 'saveArticle') {
     const incoming = input[0] as AdminArticle;
@@ -123,8 +172,12 @@ async function run(method: Method, input: unknown[]): Promise<unknown> {
       throw new AdminServiceError('Someone else saved this article after you opened it. Reload to see their changes, then edit again.', 'conflict');
     }
   }
+  input = enforceArticleRules(db, method, input, actor);
   if (method === 'updateMedia') input = [lockMediaFields(db, input[0] as MediaAsset)];
   const result = await (service[method] as (...a: unknown[]) => Promise<unknown>)(...input);
+  if (method === 'getDashboard' && restricted && result && typeof result === 'object') {
+    return { ...(result as Record<string, unknown>), activity: [] };
+  }
   if (!isWrite(method)) return result;
   await persist(before, db);
   // The public site reads the last *published* layout, so drafts stay private.
@@ -136,9 +189,10 @@ async function run(method: Method, input: unknown[]): Promise<unknown> {
   return result;
 }
 
-export async function runNewsroom(method: Method, args: unknown[]): Promise<unknown> {
+export async function runNewsroom(method: Method, args: unknown[], actor: NewsroomActor): Promise<unknown> {
+  if (!methodAllowed(actor.role, method)) throw forbidden();
   const input = checkArgs(method, args);
-  return isWrite(method) ? withWriteLock(() => run(method, input)) : run(method, input);
+  return isWrite(method) ? withWriteLock(() => run(method, input, actor)) : run(method, input, actor);
 }
 
 const FILE_TYPES: Record<string, { ext: string; kind: 'image' | 'video'; matches: (b: Buffer) => boolean }> = {

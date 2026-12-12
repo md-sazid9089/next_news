@@ -66,7 +66,7 @@ export interface DashboardData {
 }
 
 export class AdminServiceError extends Error {
-  constructor(message: string, readonly code: 'network' | 'validation' | 'conflict' | 'not-found' | 'session-expired') {
+  constructor(message: string, readonly code: 'network' | 'validation' | 'conflict' | 'not-found' | 'session-expired' | 'forbidden') {
     super(message);
     this.name = 'AdminServiceError';
   }
