@@ -1,7 +1,7 @@
-/* Measured nameplate box: 64px tall, 220px wide at >=1440 (flex-shrinks with the viewport), 173px in the footer.
-   The SVG keeps its aspect ratio; smaller screens use the compact monogram lockup. */
+/* Nameplate box: 64px tall, 220px wide at >=1440 (flex-shrinks with the viewport), 173px in the footer.
+   The wordmark image keeps its aspect ratio (object-fit: contain) and sits at the top-left; the tagline sits at the bottom. */
 .wordmark { position: relative; display: block; height: 64px; color: var(--color-brand); line-height: 1; }
-.art { display: block; width: 100%; height: 64px; }
+.art { display: block; width: 100%; height: auto; max-height: 52px; object-fit: contain; object-position: left top; }
 .tag {
   position: absolute; left: 0; bottom: 0; white-space: nowrap;
   font-family: var(--font-ui); font-size: 7px; font-weight: 600; letter-spacing: 0.5px; line-height: 8px;
@@ -9,14 +9,9 @@
 }
 .header { width: 100%; }
 .footer { width: 173px; }
-.mobile { width: auto; }
-.monogram {
-  display: flex; align-items: center; gap: 8px; height: 64px;
-  font-family: var(--font-ui); font-weight: 800; letter-spacing: 0.04em; color: var(--color-brand);
-}
-.monogram img { display: block; width: 30px; height: 30px; }
-.shortName { font-size: 18px; line-height: 1; }
-@media (max-width: 1024px) {
-  .monogram img { width: 26px; height: 26px; }
-  .shortName { font-size: 16px; }
+/* Mobile bar: the full wordmark at a compact height, vertically centred in the 73px bar. */
+.mobile { display: flex; align-items: center; width: auto; height: 64px; }
+.mobile .art { width: auto; height: 30px; max-height: none; }
+@media (max-width: 380px) {
+  .mobile .art { height: 26px; }
 }
