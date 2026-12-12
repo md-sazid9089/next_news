@@ -8,8 +8,9 @@ export const LANG_LABEL: Record<Lang, string> = { en: 'English', bn: 'Bangla' };
 /** Single-admin phase. Kept as a union so roles can be added without touching call sites. */
 export type AdminRole = 'super-admin';
 
-export type ArticleStatus = 'draft' | 'ready' | 'scheduled' | 'published';
-export const ARTICLE_STATUSES: readonly ArticleStatus[] = ['draft', 'ready', 'scheduled', 'published'];
+/** `ready` is shown as "In Review": a journalist has submitted it and an editor decides. */
+export type ArticleStatus = 'draft' | 'ready' | 'changes_requested' | 'scheduled' | 'published' | 'archived';
+export const ARTICLE_STATUSES: readonly ArticleStatus[] = ['draft', 'ready', 'changes_requested', 'scheduled', 'published', 'archived'];
 
 export interface ArticleSeo {
   metaTitle: string;
@@ -30,8 +31,11 @@ export interface ArticleVersion {
   status: ArticleStatus;
   scheduledFor?: string;
   publishedAt?: string;
+  /** Set by the server when the content of this version changes; used to publish exactly the reviewed text. */
   updatedAt: string;
   seo: ArticleSeo;
+  /** The editor's latest feedback when changes were requested. */
+  reviewNote?: string;
 }
 
 export interface FeaturedImage {

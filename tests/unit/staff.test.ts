@@ -182,6 +182,22 @@ describe('RBAC', () => {
     assert.equal(journalistMayEdit('u1', { ...draft, versions: { en: { status: 'published' } } }), false);
     assert.equal(journalistMayEdit('u1', { versions: { en: { status: 'draft' } } }), false, 'unowned legacy stories');
   });
+
+  it('lets journalists correct stories sent back, but never scheduled, published or archived ones', () => {
+    const story = (status: string) => ({ ownerId: 'u1', versions: { en: { status } } });
+    assert.equal(journalistMayEdit('u1', story('changes_requested')), true);
+    for (const status of ['scheduled', 'published', 'archived']) assert.equal(journalistMayEdit('u1', story(status)), false, status);
+    assert.equal(journalistMayEdit('u1', { ownerId: 'u1', versions: { en: { status: 'changes_requested' }, bn: { status: 'published' } } }), false);
+  });
+
+  it('allows review history and notifications to every role, and publishing only to editors', () => {
+    for (const role of ['SUPER_ADMIN', 'EDITOR', 'JOURNALIST'] as const) {
+      assert.equal(methodAllowed(role, 'listRevisions'), true);
+      assert.equal(methodAllowed(role, 'listNotifications'), true);
+    }
+    assert.equal(can('JOURNALIST', 'article.publish'), false);
+    assert.equal(methodAllowed('JOURNALIST', 'listQueue'), false);
+  });
 });
 
 describe('configuration', () => {

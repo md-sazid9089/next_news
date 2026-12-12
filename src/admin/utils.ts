@@ -85,12 +85,12 @@ export function headlineOf(article: AdminArticle, lang?: Lang): string {
   return (lang ? article.versions[lang]?.headline : undefined) ?? primaryVersion(article)?.headline ?? 'Untitled';
 }
 
-const STATUS_RANK: Record<ArticleStatus, number> = { published: 3, scheduled: 2, ready: 1, draft: 0 };
+const STATUS_RANK: Record<ArticleStatus, number> = { published: 4, scheduled: 3, ready: 2, changes_requested: 1, draft: 0, archived: -1 };
 
 /** The furthest-advanced status across languages, used for list badges. */
 export function overallStatus(article: AdminArticle): ArticleStatus {
   const statuses = Object.values(article.versions).map((v) => v!.status);
-  return statuses.reduce<ArticleStatus>((best, s) => (STATUS_RANK[s] > STATUS_RANK[best] ? s : best), 'draft');
+  return statuses.reduce<ArticleStatus>((best, s) => (STATUS_RANK[s] > STATUS_RANK[best] ? s : best), statuses[0] ?? 'draft');
 }
 
 export function attentionIssues(article: AdminArticle, now = Date.now()): AttentionIssue[] {

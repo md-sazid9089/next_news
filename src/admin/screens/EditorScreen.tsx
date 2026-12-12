@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarClock, Eye, ImagePlus, Languages, Monitor, Plus, Save, Send, Smartphone, Trash2, Undo2, X } from 'lucide-react';
+import { RevisionHistory, SharePanel } from '../components/editor/PublishTools';
 import { useRouter } from 'next/navigation';
 import { brand } from '@/config/brand';
 import { useId, useMemo, useState } from 'react';
@@ -75,7 +76,8 @@ export function EditorScreen({ id, initialLang = 'en' }: { id?: string; initialL
 }
 
 function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean; initialLang: Lang }) {
-  const { href, navigate } = useAdmin();
+  const { href, navigate, can } = useAdmin();
+  const mayPublish = can('article.publish');
   const router = useRouter();
   const toast = useToast();
   const uid = useId();
@@ -169,11 +171,32 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     }
     const savedArticle = dirty || !isSaved ? await persist('Content saved') : saved;
     if (!savedArticle) return;
-    const result = await adminService.setVersionStatus(savedArticle.id, l, status, scheduledFor);
+    // The version text the user has in front of them: the server refuses if someone edited it since.
+    const result = await adminService.setVersionStatus(savedArticle.id, l, status, scheduledFor, savedArticle.versions[l]?.updatedAt);
     setSaved(result);
     setDraft(result);
     const name = l === 'bn' ? 'Bangla' : 'English';
-    toast(status === 'published' ? `${name} version published.` : status === 'scheduled' ? `${name} version scheduled for ${formatDateTime(scheduledFor)}.` : status === 'ready' ? `${name} version marked ready.` : `${name} version moved to draft.`);
+    toast(status === 'published' ? `${name} version published.` : status === 'scheduled' ? `${name} version scheduled for ${formatDateTime(scheduledFor)}.` : status === 'ready' ? `${name} version submitted for review.` : `${name} version moved to draft.`);
+  });
+
+  /** Approve & Publish both languages in one action. Each version is checked first so nothing goes live half-ready. */
+  const publishBoth = () => run('published-both', async () => {
+    const targets = LANGS.filter((l) => draft.versions[l] && draft.versions[l]!.status !== 'published');
+    for (const l of targets) {
+      const e = validate(draft, l, true);
+      if (Object.values(e).some(Boolean)) {
+        setErrors(e);
+        setLang(l);
+        toast(`The ${LANG_LABEL[l]} version is not ready: ${Object.values(e).filter(Boolean)[0]}`, 'error');
+        return;
+      }
+    }
+    let current = dirty || !isSaved ? await persist('Content saved') : saved;
+    if (!current) return;
+    for (const l of targets) current = await adminService.setVersionStatus(current.id, l, 'published', undefined, current.versions[l]?.updatedAt);
+    setSaved(current);
+    setDraft(current);
+    toast('English and Bangla versions published.');
   });
 
   const addTag = (slug: string) => {
@@ -321,19 +344,33 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
                       <p className={ed.pubMeta}>
                         {ver.status === 'published' ? `Live since ${formatDateTime(ver.publishedAt)}` : ver.status === 'scheduled' ? `Goes live ${formatDateTime(ver.scheduledFor)}` : `Last edited ${formatDateTime(ver.updatedAt)}`}
                       </p>
+                      {ver.status === 'changes_requested' && ver.reviewNote && (
+                        <Notice tone="warning">
+                          <strong>The editor asked for changes: </strong><span data-testid="editor-review-note">{ver.reviewNote}</span>
+                        </Notice>
+                      )}
                       <div className={ed.pubButtons}>
-                        {ver.status !== 'published' && <Button size="sm" variant="success" icon={<Send size={14} aria-hidden />} busy={busy === `published-${l}`} disabled={busy !== null} onClick={() => setPublishLang(l)}>Publish</Button>}
-                        {ver.status !== 'published' && <Button size="sm" icon={<CalendarClock size={14} aria-hidden />} disabled={busy !== null} onClick={() => { setScheduleLang(l); setScheduleError(null); setScheduleAt(toDhakaInput(ver.scheduledFor ?? new Date(Date.now() + 3_600_000).toISOString())); }}>{ver.status === 'scheduled' ? 'Reschedule' : 'Schedule'}</Button>}
-                        {ver.status === 'draft' && <Button size="sm" variant="ghost" busy={busy === `ready-${l}`} disabled={busy !== null} onClick={() => changeStatus(l, 'ready')}>Mark ready</Button>}
-                        {ver.status !== 'draft' && <Button size="sm" variant="ghost" busy={busy === `draft-${l}`} disabled={busy !== null} onClick={() => changeStatus(l, 'draft')}>{ver.status === 'published' ? 'Unpublish' : 'Back to draft'}</Button>}
+                        {mayPublish && ver.status !== 'published' && <Button size="sm" variant="success" icon={<Send size={14} aria-hidden />} busy={busy === `published-${l}`} disabled={busy !== null} onClick={() => setPublishLang(l)}>{ver.status === 'ready' ? 'Approve & Publish' : 'Publish'}</Button>}
+                        {mayPublish && ver.status !== 'published' && <Button size="sm" icon={<CalendarClock size={14} aria-hidden />} disabled={busy !== null} onClick={() => { setScheduleLang(l); setScheduleError(null); setScheduleAt(toDhakaInput(ver.scheduledFor ?? new Date(Date.now() + 3_600_000).toISOString())); }}>{ver.status === 'scheduled' ? 'Reschedule' : 'Schedule'}</Button>}
+                        {(ver.status === 'draft' || ver.status === 'changes_requested') && <Button size="sm" variant={mayPublish ? 'ghost' : 'primary'} icon={mayPublish ? undefined : <Send size={14} aria-hidden />} busy={busy === `ready-${l}`} disabled={busy !== null} onClick={() => changeStatus(l, 'ready')}>{ver.status === 'changes_requested' ? 'Resubmit for review' : 'Submit for review'}</Button>}
+                        {ver.status !== 'draft' && (mayPublish || ver.status === 'ready') && <Button size="sm" variant="ghost" busy={busy === `draft-${l}`} disabled={busy !== null} onClick={() => changeStatus(l, 'draft')}>{ver.status === 'published' ? 'Unpublish' : ver.status === 'ready' && !mayPublish ? 'Withdraw' : 'Back to draft'}</Button>}
                         <Button size="sm" variant="ghost" icon={<Eye size={14} aria-hidden />} onClick={() => setPreview(l)}>Preview</Button>
                       </div>
+                      {ver.status === 'published' && saved.versions[l]?.status === 'published' && <SharePanel version={saved.versions[l]!} lang={l} />}
                     </>
                   )}
                 </div>
               );
             })}
           </Card>
+
+          {mayPublish && LANGS.every((l) => draft.versions[l]) && LANGS.some((l) => draft.versions[l]!.status !== 'published') && (
+            <Card>
+              <Button variant="success" icon={<Send size={15} aria-hidden />} busy={busy === 'published-both'} disabled={busy !== null} onClick={publishBoth} data-testid="publish-both">
+                Approve &amp; Publish both languages
+              </Button>
+            </Card>
+          )}
 
           <Card title="Featured image" id="featured-image">
             <div className={ed.imageBox}>
@@ -414,6 +451,19 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
               ) : <span className={s.small + ' ' + s.muted}>No tags yet.</span>}
             </div>
           </Card>
+
+          {isSaved && (
+            <RevisionHistory
+              articleId={draft.id}
+              refreshKey={saved.updatedAt}
+              onRestore={(l, version) => {
+                // Loaded as an unsaved change: saving it keeps the current text as another revision, so nothing is lost.
+                setDraft((d) => ({ ...d, versions: { ...d.versions, [l]: { ...(d.versions[l] ?? version), headline: version.headline, excerpt: version.excerpt, body: version.body, seo: version.seo } } }));
+                setLang(l);
+                toast(`Earlier ${LANG_LABEL[l]} text loaded. Review it, then save.`);
+              }}
+            />
+          )}
 
           {isSaved && (
             <Card title="Record" id="record">

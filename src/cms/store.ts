@@ -17,7 +17,7 @@ const LISTS = {
 } as const;
 
 type ListKind = keyof typeof LISTS;
-type Kind = ListKind | 'doc' | 'auth-event' | 'auth-failure';
+type Kind = ListKind | 'doc' | 'auth-event' | 'auth-failure' | 'revision' | 'notification';
 
 interface Row {
   key: string;

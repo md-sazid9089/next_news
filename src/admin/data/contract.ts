@@ -7,6 +7,7 @@ import type {
   AnalyticsSummary,
   ArticleQuery,
   ArticleStatus,
+  ArticleVersion,
   Campaign,
   HomepageConfig,
   Lang,
@@ -29,7 +30,16 @@ export interface AdminContentService {
   listArticles(query: ArticleQuery): Promise<Paginated<AdminArticle>>;
   getArticle(id: string): Promise<AdminArticle | null>;
   saveArticle(article: AdminArticle, note: string): Promise<AdminArticle>;
-  setVersionStatus(id: string, lang: Lang, status: ArticleStatus, scheduledFor?: string): Promise<AdminArticle>;
+  /**
+   * `expectedUpdatedAt` is the version's `updatedAt` as the reviewer saw it: if the text changed since, the call is
+   * refused, so an editor always publishes exactly what they reviewed. `note` is the editor's feedback for
+   * `changes_requested`.
+   */
+  setVersionStatus(id: string, lang: Lang, status: ArticleStatus, scheduledFor?: string, expectedUpdatedAt?: string, note?: string): Promise<AdminArticle>;
+  /** Earlier texts of an article, newest first. Restoring loads one into the editor as an unsaved change. */
+  listRevisions(id: string): Promise<ArticleRevision[]>;
+  /** Review notifications for the signed-in staff member, newest first. */
+  listNotifications(): Promise<NewsroomNotification[]>;
   deleteArticle(id: string): Promise<void>;
   listQueue(): Promise<AdminArticle[]>;
   listMedia(filter: { kind?: MediaKind | 'all'; search?: string }): Promise<MediaAsset[]>;
@@ -53,6 +63,27 @@ export interface AdminContentService {
   saveSettings(settings: SiteSettings): Promise<SiteSettings>;
   listActivity(limit?: number): Promise<ActivityEntry[]>;
   listAuthors(): Promise<{ id: string; name: string }[]>;
+}
+
+export interface ArticleRevision {
+  key: string;
+  articleId: string;
+  lang: Lang;
+  /** When this text was replaced. */
+  at: string;
+  /** Who replaced it (staff id), when known. */
+  by: string | null;
+  version: ArticleVersion;
+}
+
+export interface NewsroomNotification {
+  id: string;
+  at: string;
+  articleId: string;
+  lang: Lang;
+  headline: string;
+  kind: 'submitted' | 'changes_requested' | 'published' | 'breaking_requested';
+  message: string;
 }
 
 export interface DashboardData {

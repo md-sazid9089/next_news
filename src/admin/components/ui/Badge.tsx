@@ -14,9 +14,11 @@ export function Badge({ tone = 'gray', children, plain, title }: { tone?: Tone; 
 
 const STATUS: Record<ArticleStatus, { tone: Tone; label: string }> = {
   draft: { tone: 'gray', label: 'Draft' },
-  ready: { tone: 'violet', label: 'Ready' },
+  ready: { tone: 'violet', label: 'In Review' },
+  changes_requested: { tone: 'amber', label: 'Changes Requested' },
   scheduled: { tone: 'blue', label: 'Scheduled' },
   published: { tone: 'green', label: 'Published' },
+  archived: { tone: 'gray', label: 'Archived' },
 };
 
 export function StatusBadge({ status, prefix }: { status: ArticleStatus | 'missing'; prefix?: string }) {

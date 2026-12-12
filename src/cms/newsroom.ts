@@ -1,21 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService } from '@/admin/data/contract';
+import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService, type ArticleRevision, type NewsroomNotification } from '@/admin/data/contract';
 import { createAdminService } from '@/admin/data/logic';
-import type { AdminArticle, AdminCategory, AdminTag, Campaign, HomepageConfig, MediaAsset, SiteSettings } from '@/admin/types';
+import type { AdminArticle, AdminCategory, AdminTag, ArticleVersion, Campaign, HomepageConfig, Lang, MediaAsset, SiteSettings } from '@/admin/types';
 import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
 import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle, type Role } from '@/staff/rbac';
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
-import { loadDatabase, persist, snapshot, writeRow } from './store';
+import { findRows, loadDatabase, persist, snapshot, writeRow } from './store';
 
 type Method = Exclude<keyof AdminContentService, 'uploadMedia'>;
+type ServiceMethod = Exclude<Method, 'listRevisions' | 'listNotifications'>;
 
 const METHODS: Record<Method, 'read' | 'write'> = {
   getDashboard: 'read', listArticles: 'read', getArticle: 'read', saveArticle: 'write', setVersionStatus: 'write', deleteArticle: 'write',
   listQueue: 'read', listMedia: 'read', updateMedia: 'write', deleteMedia: 'write', listCategories: 'read', saveCategory: 'write',
   deleteCategory: 'write', listTags: 'read', saveTag: 'write', deleteTag: 'write', listPlacements: 'read', listCampaigns: 'read',
   saveCampaign: 'write', deleteCampaign: 'write', getHomepage: 'read', saveHomepage: 'write', getAnalytics: 'read', getSettings: 'read',
-  saveSettings: 'write', listActivity: 'read', listAuthors: 'read',
+  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', listRevisions: 'read', listNotifications: 'read',
 };
 
 export function isMethod(value: unknown): value is Method {
@@ -60,7 +61,7 @@ function cleanArticle(input: unknown): AdminArticle {
   return article;
 }
 
-function checkArgs(method: Method, args: unknown[]): unknown[] {
+function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
   const [first, second] = args;
   switch (method) {
     case 'saveArticle':
@@ -128,7 +129,7 @@ const UUID = /^[0-9a-f-]{36}$/;
  * ready for review, and can only set those two statuses. Owner and assignees are always taken from the stored article or
  * the caller's identity, never from the browser; only editors and above may change assignees.
  */
-function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, method: Method, input: unknown[], actor: NewsroomActor): unknown[] {
+function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, method: ServiceMethod, input: unknown[], actor: NewsroomActor): unknown[] {
   const journalist = !can(actor.role, 'article.write-any');
   if (method === 'saveArticle') {
     const incoming = input[0] as AdminArticle;
@@ -136,9 +137,21 @@ function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, metho
     if (journalist) {
       if (!actor.userId) throw forbidden();
       if (stored && !journalistMayEdit(actor.userId, stored)) throw forbidden();
-      if (Object.values(incoming.versions).some((v) => v && !(JOURNALIST_STATUSES as readonly string[]).includes(v.status))) {
-        throw new AdminServiceError('Journalists can save drafts or mark them ready for review; an editor publishes.', 'forbidden');
+      for (const [lang, v] of Object.entries(incoming.versions)) {
+        if (!v) continue;
+        // A story sent back keeps "Changes Requested" while the writer works on it; anything else must be draft or review.
+        const keepsReturnedStatus = v.status === 'changes_requested' && stored?.versions[lang as Lang]?.status === 'changes_requested';
+        if (!keepsReturnedStatus && !(JOURNALIST_STATUSES as readonly string[]).includes(v.status)) {
+          throw new AdminServiceError('Journalists can save drafts or submit them for review; an editor publishes.', 'forbidden');
+        }
       }
+    }
+    // Editor feedback is only ever set through setVersionStatus, never by a save from the browser.
+    for (const [lang, v] of Object.entries(incoming.versions)) {
+      if (!v) continue;
+      const note = stored?.versions[lang as Lang]?.reviewNote;
+      if (note) v.reviewNote = note;
+      else delete v.reviewNote;
     }
     incoming.ownerId = stored ? stored.ownerId : (actor.userId ?? undefined);
     if (!incoming.ownerId) delete incoming.ownerId;
@@ -156,7 +169,7 @@ function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, metho
   return input;
 }
 
-async function run(method: Method, input: unknown[], actor: NewsroomActor): Promise<unknown> {
+async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor): Promise<unknown> {
   const db = await loadDatabase();
   const before = snapshot(db);
   const restricted = !can(actor.role, 'article.write-any');
@@ -173,6 +186,7 @@ async function run(method: Method, input: unknown[], actor: NewsroomActor): Prom
     }
   }
   input = enforceArticleRules(db, method, input, actor);
+  const revisions = method === 'saveArticle' ? stampVersions(db, input[0] as AdminArticle, actor) : [];
   if (method === 'updateMedia') input = [lockMediaFields(db, input[0] as MediaAsset)];
   const result = await (service[method] as (...a: unknown[]) => Promise<unknown>)(...input);
   if (method === 'getDashboard' && restricted && result && typeof result === 'object') {
@@ -180,6 +194,8 @@ async function run(method: Method, input: unknown[], actor: NewsroomActor): Prom
   }
   if (!isWrite(method)) return result;
   await persist(before, db);
+  for (const revision of revisions) await writeRow(revision.key, 'revision', revision, -Date.now());
+  if (method === 'setVersionStatus') await notifyStatus(db, input, actor);
   // The public site reads the last *published* layout, so drafts stay private.
   if (method === 'saveHomepage' && input[1] === true) await writeRow('doc:homepage-live', 'doc', result as HomepageConfig);
   if (method === 'deleteMedia') {
@@ -189,10 +205,73 @@ async function run(method: Method, input: unknown[], actor: NewsroomActor): Prom
   return result;
 }
 
+const CONTENT_FIELDS = ['headline', 'excerpt', 'body', 'seo'] as const;
+const sameContent = (a: ArticleVersion, b: ArticleVersion) => CONTENT_FIELDS.every((f) => JSON.stringify(a[f]) === JSON.stringify(b[f]));
+
+/**
+ * The server owns each version's `updatedAt`: it moves only when that version's text changes. A reviewer passes the value
+ * they saw to setVersionStatus, so a later edit can never be published unreviewed. The replaced text is kept as a revision.
+ */
+function stampVersions(db: Awaited<ReturnType<typeof loadDatabase>>, incoming: AdminArticle, actor: NewsroomActor): ArticleRevision[] {
+  const stored = db.articles.find((a) => a.id === incoming.id);
+  const now = new Date().toISOString();
+  const revisions: ArticleRevision[] = [];
+  for (const [lang, version] of Object.entries(incoming.versions) as [Lang, ArticleVersion | undefined][]) {
+    if (!version) continue;
+    const previous = stored?.versions[lang];
+    if (previous && sameContent(previous, version)) {
+      version.updatedAt = previous.updatedAt;
+      continue;
+    }
+    version.updatedAt = now;
+    if (previous) {
+      revisions.push({ key: `revision:${incoming.id}:${lang}:${Date.now()}-${randomUUID().slice(0, 8)}`, articleId: incoming.id, lang, at: now, by: actor.userId, version: structuredClone(previous) });
+    }
+  }
+  return revisions;
+}
+
+async function notifyStatus(db: Awaited<ReturnType<typeof loadDatabase>>, input: unknown[], actor: NewsroomActor) {
+  const [id, lang, status] = input as [string, Lang, string];
+  const article = db.articles.find((a) => a.id === id);
+  const headline = article?.versions[lang]?.headline ?? 'Untitled';
+  const base = { id: `n-${Date.now()}-${randomUUID().slice(0, 8)}`, at: new Date().toISOString(), articleId: id, lang, headline };
+  let row: (NewsroomNotification & { toRole?: 'EDITOR'; toUser?: string; from: string | null }) | null = null;
+  if (status === 'ready') row = { ...base, kind: 'submitted', message: 'Submitted for review', toRole: 'EDITOR', from: actor.userId };
+  else if (status === 'changes_requested' && article?.ownerId) row = { ...base, kind: 'changes_requested', message: 'Changes requested', toUser: article.ownerId, from: actor.userId };
+  else if (status === 'published' && article?.ownerId && article.ownerId !== actor.userId) row = { ...base, kind: 'published', message: 'Published', toUser: article.ownerId, from: actor.userId };
+  if (row) await writeRow(`notification:${row.id}`, 'notification', row, -Date.now());
+}
+
+async function listRevisions(id: unknown, actor: NewsroomActor): Promise<ArticleRevision[]> {
+  if (typeof id !== 'string' || !ID.test(id)) throw invalid('article');
+  if (!can(actor.role, 'article.write-any')) {
+    const db = await loadDatabase();
+    const stored = db.articles.find((a) => a.id === id);
+    if (!stored || !actor.userId || !ownsArticle(actor.userId, stored)) throw forbidden();
+  }
+  const cms = await getCms();
+  const result = await cms.find({ collection: 'records', where: { and: [{ kind: { equals: 'revision' } }, { key: { contains: `revision:${id}:` } }] }, sort: 'position', depth: 0, limit: 50, ...txReq() });
+  return (result.docs as unknown as { data: ArticleRevision }[]).map((d) => d.data).filter((r) => r.articleId === id);
+}
+
+async function listNotifications(actor: NewsroomActor): Promise<NewsroomNotification[]> {
+  const rows = (await findRows('notification', 100)).map((r) => r.data as NewsroomNotification & { toRole?: string; toUser?: string; from?: string | null });
+  const editor = can(actor.role, 'article.publish');
+  return rows
+    .filter((n) => n.from !== actor.userId || actor.userId === null)
+    .filter((n) => (n.toUser && n.toUser === actor.userId) || (n.toRole === 'EDITOR' && editor))
+    .slice(0, 30)
+    .map(({ id, at, articleId, lang, headline, kind, message }) => ({ id, at, articleId, lang, headline, kind, message }));
+}
+
 export async function runNewsroom(method: Method, args: unknown[], actor: NewsroomActor): Promise<unknown> {
   if (!methodAllowed(actor.role, method)) throw forbidden();
+  if (method === 'listRevisions') return listRevisions(args[0], actor);
+  if (method === 'listNotifications') return listNotifications(actor);
   const input = checkArgs(method, args);
-  return isWrite(method) ? withWriteLock(() => run(method, input, actor)) : run(method, input, actor);
+  const m = method as ServiceMethod;
+  return isWrite(m) ? withWriteLock(() => run(m, input, actor)) : run(m, input, actor);
 }
 
 const FILE_TYPES: Record<string, { ext: string; kind: 'image' | 'video'; matches: (b: Buffer) => boolean }> = {
