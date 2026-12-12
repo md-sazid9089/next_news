@@ -79,6 +79,13 @@ function cleanArticle(input: unknown): AdminArticle {
     if (version.seo.slug && (!str(version.seo.slug, 80) || !SLUG.test(version.seo.slug))) {
       throw new AdminServiceError('A URL slug may only use lowercase letters, numbers and hyphens.', 'validation');
     }
+    // Every SEO field is stored as a string (or boolean), so the newsroom never meets a missing one.
+    const seo = version.seo as unknown as Record<string, unknown>;
+    for (const key of ['metaTitle', 'metaDescription', 'slug', 'canonicalUrl', 'ogTitle', 'ogDescription'] as const) {
+      if (seo[key] === undefined) seo[key] = '';
+      else if (!optStr(seo[key], 2000)) throw invalid('article');
+    }
+    seo.noIndex = seo.noIndex === true;
     version.body = sanitizeHtml(version.body);
   }
   return article;

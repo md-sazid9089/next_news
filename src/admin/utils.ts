@@ -74,15 +74,15 @@ export function overallStatus(article: AdminArticle): ArticleStatus {
 export function attentionIssues(article: AdminArticle, now = Date.now()): AttentionIssue[] {
   const issues: AttentionIssue[] = [];
   if (!article.image?.src) issues.push({ code: 'missing-image', label: 'No featured image' });
-  else if (!article.image.alt.trim()) issues.push({ code: 'missing-alt', label: 'Featured image has no alt text' });
+  else if (!article.image.alt?.trim()) issues.push({ code: 'missing-alt', label: 'Featured image has no alt text' });
   for (const lang of ['en', 'bn'] as const) {
     const v = article.versions[lang];
     if (!v) {
       issues.push({ code: 'missing-translation', label: lang === 'bn' ? 'Bangla version missing' : 'English version missing', lang });
       continue;
     }
-    if (!v.excerpt.trim()) issues.push({ code: 'missing-excerpt', label: `${lang.toUpperCase()} excerpt missing`, lang });
-    if (!v.seo.metaDescription.trim()) issues.push({ code: 'missing-seo', label: `${lang.toUpperCase()} meta description missing`, lang });
+    if (!v.excerpt?.trim()) issues.push({ code: 'missing-excerpt', label: `${lang.toUpperCase()} excerpt missing`, lang });
+    if (!v.seo?.metaDescription?.trim()) issues.push({ code: 'missing-seo', label: `${lang.toUpperCase()} meta description missing`, lang });
     if (v.status === 'scheduled' && v.scheduledFor && new Date(v.scheduledFor).getTime() < now) {
       issues.push({ code: 'schedule-passed', label: `${lang.toUpperCase()} scheduled time has passed`, lang });
     }
