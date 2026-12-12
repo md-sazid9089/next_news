@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Permission } from '@/staff/rbac';
 import { ConfirmDialog } from '../ui';
 
 interface AdminContextValue {
@@ -16,6 +17,20 @@ interface AdminContextValue {
   isDirty: () => boolean;
   /** Navigates within the admin, confirming first when there are unsaved changes. */
   navigate: (href: string) => void;
+  /** Who is signed in. Shapes the UI only; the server checks every request. */
+  principal: ConsolePrincipal;
+  can: (permission: Permission) => boolean;
+}
+
+export interface ConsolePrincipal {
+  kind: 'staff' | 'legacy';
+  role: 'SUPER_ADMIN' | 'EDITOR' | 'JOURNALIST';
+  name: string;
+  email: string;
+  userId: string;
+  mfaEnabled: boolean;
+  expiresAt: number;
+  permissions: readonly Permission[];
 }
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -26,7 +41,8 @@ export function useAdmin(): AdminContextValue {
   return ctx;
 }
 
-export function AdminProvider({ basePath, sessionExpiresAt, children }: { basePath: string; sessionExpiresAt: number; children: ReactNode }) {
+export function AdminProvider({ basePath, principal, children }: { basePath: string; principal: ConsolePrincipal; children: ReactNode }) {
+  const sessionExpiresAt = principal.expiresAt;
   const router = useRouter();
   const dirty = useRef(new Set<string>());
   const [pending, setPending] = useState<string | null>(null);
@@ -53,9 +69,10 @@ export function AdminProvider({ basePath, sessionExpiresAt, children }: { basePa
     return () => window.removeEventListener('beforeunload', onUnload);
   }, []);
 
+  const can = useCallback((permission: Permission) => principal.permissions.includes(permission), [principal]);
   const value = useMemo<AdminContextValue>(() => ({
-    basePath, href, sessionExpiresAt, setDirty, isDirty, navigate, sessionExpired, setSessionExpired: () => setExpired(true),
-  }), [basePath, href, sessionExpiresAt, setDirty, isDirty, navigate, sessionExpired]);
+    basePath, href, sessionExpiresAt, setDirty, isDirty, navigate, sessionExpired, setSessionExpired: () => setExpired(true), principal, can,
+  }), [basePath, href, sessionExpiresAt, setDirty, isDirty, navigate, sessionExpired, principal, can]);
 
   return (
     <AdminContext.Provider value={value}>

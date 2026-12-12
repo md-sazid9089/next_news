@@ -8,6 +8,8 @@ const previewHost = process.env.FIGMA_PUBLIC_URL
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Native Argon2id binding: loaded from node_modules at runtime instead of being bundled.
+  serverExternalPackages: ['@node-rs/argon2'],
   env: {
     NEXT_PUBLIC_LIVE_EDITION: (process.env.DATABASE_URL || process.env.POSTGRES_URL) && process.env.PAYLOAD_SECRET ? '1' : '',
   },

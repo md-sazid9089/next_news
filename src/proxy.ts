@@ -26,6 +26,17 @@ function adminResponse(request: NextRequest, pathname: string): NextResponse | n
   return response;
 }
 
+/** Public staff account pages (password reset, invitations): no locale rewrite, never cached, indexed or framed. */
+function staffAccountResponse(pathname: string): NextResponse | null {
+  if (pathname !== '/staff-account' && !pathname.startsWith('/staff-account/')) return null;
+  const response = NextResponse.next();
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  response.headers.set('X-Frame-Options', 'DENY');
+  return response;
+}
+
 /**
  * English keeps the existing unprefixed URLs (internally rewritten to /en),
  * Bangla lives under /bn. A remembered Bangla preference sends unprefixed
@@ -35,6 +46,8 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const admin = adminResponse(request, pathname);
   if (admin) return admin;
+  const account = staffAccountResponse(pathname);
+  if (account) return account;
   const preferred = request.cookies.get(LOCALE_COOKIE)?.value;
 
   // Only top-level page loads change the remembered language; prefetches and

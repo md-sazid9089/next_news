@@ -1,31 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ADMIN, LEGACY_MODE, STAFF_MODE, signIn } from './auth';
 
 /**
  * Super Admin console tests. They need a server with admin sign-in configured and
  * the two keys supplied via ADMIN_ACCESS_KEY / ADMIN_SUPER_KEY (never committed).
  * ADMIN_PATH defaults to the development fallback path.
  */
-const ADMIN = process.env.ADMIN_PATH ?? '/newsroom-desk-dev';
-const KEY1 = process.env.ADMIN_ACCESS_KEY;
-const KEY2 = process.env.ADMIN_SUPER_KEY;
 
-test.skip(!KEY1 || !KEY2, 'Set ADMIN_ACCESS_KEY and ADMIN_SUPER_KEY to run admin tests');
+test.skip(!LEGACY_MODE && !STAFF_MODE, 'Set ADMIN_ACCESS_KEY/ADMIN_SUPER_KEY (legacy) or the E2E_STAFF_* variables (staff) to run admin tests');
 
 function trackErrors(page: Page) {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;
-}
-
-async function signIn(page: Page) {
-  await page.goto(ADMIN);
-  await page.fill('#admin-key', KEY1!);
-  await page.getByRole('button', { name: 'Verify access key' }).click();
-  await expect(page.getByRole('heading', { name: 'Confirm Super Admin access' })).toBeVisible();
-  await page.fill('#admin-key', KEY2!);
-  await page.getByRole('button', { name: 'Open console' }).click();
-  await page.waitForURL(`**${ADMIN}/dashboard`);
 }
 
 async function noOverflow(page: Page) {
@@ -53,6 +41,7 @@ test.describe('private entry and authentication', () => {
   });
 
   test('sign-in page is not indexable and verifies keys in two steps', async ({ page }) => {
+    test.skip(STAFF_MODE, 'Legacy shared-key flow; staff sign-in is covered by staff-auth.spec.ts');
     const errors = trackErrors(page);
     await page.goto(ADMIN);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
@@ -69,6 +58,7 @@ test.describe('private entry and authentication', () => {
   });
 
   test('super key is rejected before the access key step', async ({ request, baseURL }) => {
+    test.skip(STAFF_MODE, 'Legacy endpoints answer 404 in staff mode (asserted in staff-auth.spec.ts)');
     const res = await request.post(`${ADMIN}/api/auth/super-key`, { data: { key: 'x' }, headers: { origin: baseURL! } });
     expect(res.status()).toBe(401);
     expect(await res.json()).toMatchObject({ error: 'step-required' });

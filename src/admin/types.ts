@@ -56,6 +56,10 @@ export interface AdminArticle {
   updatedAt: string;
   /** "site" = mirrors a story live on the public demo site; "newsroom" = created in the admin. */
   origin: 'site' | 'newsroom';
+  /** Staff account that created the story (set by the server, never by the browser). */
+  ownerId?: string;
+  /** Staff accounts an editor assigned to the story; they may edit it as a journalist. */
+  assignees?: string[];
 }
 
 export type AttentionCode = 'missing-image' | 'missing-alt' | 'missing-translation' | 'missing-seo' | 'schedule-passed' | 'missing-excerpt';

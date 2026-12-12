@@ -9,15 +9,25 @@ import {
   Megaphone,
   Newspaper,
   Settings,
+  KeyRound,
   ShieldCheck,
   Tags,
+  UserCog,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
+import { PAGE_PERMISSIONS, type Permission } from '@/staff/rbac';
 
 export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
+  /** Staff accounts only (the legacy shared-key session has no personal account). */
+  staffOnly?: boolean;
+}
+
+export function navPermission(item: NavItem): Permission {
+  return PAGE_PERMISSIONS[item.path]!;
 }
 
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -46,6 +56,9 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { path: '/settings', label: 'SEO & Settings', icon: Settings },
       { path: '/security', label: 'Security & Audit', icon: ShieldCheck },
+      { path: '/staff', label: 'Staff', icon: Users, staffOnly: true },
+      { path: '/access-keys', label: 'Access Keys', icon: KeyRound, staffOnly: true },
+      { path: '/account', label: 'My Account', icon: UserCog, staffOnly: true },
     ],
   },
 ];
