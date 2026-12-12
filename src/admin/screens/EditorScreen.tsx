@@ -96,6 +96,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
   const [removeLang, setRemoveLang] = useState<Lang | null>(null);
   const [tagInput, setTagInput] = useState('');
   const [isSaved, setIsSaved] = useState(!isNew);
+  const [breakingHours, setBreakingHours] = useState('');
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
   useUnsavedChanges('article-editor', dirty);
@@ -177,6 +178,14 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     setDraft(result);
     const name = l === 'bn' ? 'Bangla' : 'English';
     toast(status === 'published' ? `${name} version published.` : status === 'scheduled' ? `${name} version scheduled for ${formatDateTime(scheduledFor)}.` : status === 'ready' ? `${name} version submitted for review.` : `${name} version moved to draft.`);
+  });
+
+  const setBreaking = (active: boolean) => run(active ? 'breaking-on' : 'breaking-off', async () => {
+    const until = active && breakingHours ? new Date(Date.now() + Number(breakingHours) * 3_600_000).toISOString() : undefined;
+    const result = await adminService.setBreaking(saved.id, active, until);
+    setSaved(result);
+    setDraft((d) => ({ ...d, breaking: result.breaking, updatedAt: result.updatedAt }));
+    toast(active ? 'Breaking-news banner is on.' : 'Breaking-news banner removed.');
   });
 
   /** Approve & Publish both languages in one action. Each version is checked first so nothing goes live half-ready. */
@@ -371,6 +380,38 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
               </Button>
             </Card>
           )}
+
+          <Card title="Breaking news" id="breaking">
+            {saved.breaking?.active ? (
+              <div className={s.stack} style={{ gap: 8 }}>
+                <Badge tone="red">Live in the breaking banner{saved.breaking.expiresAt ? ` until ${formatDateTime(saved.breaking.expiresAt)}` : ''}</Badge>
+                {mayPublish && <Button size="sm" variant="danger" busy={busy === 'breaking-off'} disabled={busy !== null} onClick={() => setBreaking(false)} data-testid="breaking-off">Remove now</Button>}
+              </div>
+            ) : mayPublish ? (
+              <div className={s.stack} style={{ gap: 8 }}>
+                {saved.breaking?.requested && <Badge tone="amber">The writer asked for breaking-news priority</Badge>}
+                <Field label="Show until">
+                  {(p) => (
+                    <Select {...p} value={breakingHours} onChange={(e) => setBreakingHours(e.target.value)}>
+                      <option value="">Until I remove it</option>
+                      <option value="1">1 hour</option>
+                      <option value="3">3 hours</option>
+                      <option value="6">6 hours</option>
+                      <option value="24">24 hours</option>
+                    </Select>
+                  )}
+                </Field>
+                <Button size="sm" variant="primary" busy={busy === 'breaking-on'} disabled={busy !== null || !LANGS.some((l) => saved.versions[l]?.status === 'published')} onClick={() => setBreaking(true)} data-testid="breaking-on">Show as breaking news</Button>
+                {!LANGS.some((l) => saved.versions[l]?.status === 'published') && <span className={s.small}>Publish the story first.</span>}
+              </div>
+            ) : (
+              <Checkbox
+                label="Request breaking-news priority"
+                checked={Boolean(draft.breaking?.requested)}
+                onChange={(e) => update({ breaking: { ...(draft.breaking ?? {}), requested: e.target.checked } })}
+              />
+            )}
+          </Card>
 
           <Card title="Featured image" id="featured-image">
             <div className={ed.imageBox}>

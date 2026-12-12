@@ -129,6 +129,7 @@ export function QueueScreen() {
                         <td data-label="Version">
                           <AdminLink to={`/articles/${row.article.id}`} className={s.headline} lang={row.lang}>{v.headline || 'Untitled'}</AdminLink>
                           <div className={s.sub}>{LANG_LABEL[row.lang]} · {authorName(row.article.authorId)}</div>
+                          {row.article.breaking?.requested && <div className={s.chips}><Badge tone="red" plain>Breaking requested</Badge></div>}
                           {v.status === 'changes_requested' && v.reviewNote && <div className={s.sub} data-testid="review-note">Feedback: {v.reviewNote}</div>}
                           {issues.length > 0 && <div className={s.chips}>{issues.map((i) => <Badge key={i.code + (i.lang ?? '')} tone={i.code === 'schedule-passed' ? 'red' : 'amber'} plain>{i.label}</Badge>)}</div>}
                         </td>

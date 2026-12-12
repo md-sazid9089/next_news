@@ -64,8 +64,10 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | nu
         position: extra?.image.src === record.image.src ? extra.image.position : undefined,
       }
     : { src: FALLBACK_IMAGE, alt: '' };
+  const breaking = Boolean(record.breaking?.active && (!record.breaking.expiresAt || Date.parse(record.breaking.expiresAt) > Date.now()));
   const base: Article = {
     id: record.id,
+    ...(breaking ? { breaking: true } : {}),
     slug,
     headline: version.headline,
     prefix: record.prefix || undefined,
@@ -113,6 +115,9 @@ async function loadFromDatabase(): Promise<Dataset> {
       const at = version?.status === 'scheduled' && version.scheduledFor ? new Date(version.scheduledFor).getTime() : NaN;
       if (at && (!nextGoLive || at < nextGoLive)) nextGoLive = at;
     }
+    // A breaking banner's end time also refreshes pages promptly, like a scheduled go-live.
+    const ends = record.breaking?.active && record.breaking.expiresAt ? Date.parse(record.breaking.expiresAt) : NaN;
+    if (ends > now && (!nextGoLive || ends < nextGoLive)) nextGoLive = ends;
     // Both languages share one URL slug so the language switch lands on the same story.
     let slug = record.versions.en?.seo.slug || record.versions.bn?.seo.slug || record.id.toLowerCase();
     if (used.has(slug)) slug = `${slug}-${record.id.toLowerCase()}`;
@@ -212,6 +217,8 @@ export const getContent = cache(async (locale: Locale) => {
 
   return {
     articles: list,
+    /** Active breaking-news stories in this language, newest first. */
+    breaking: latest.filter((a) => a.breaking && a.locale === (locale === 'bn' ? 'bn' : undefined)).slice(0, 3),
     home: buildHome(data.home, locale, list),
     /** Stories by id, skipping any that are unpublished or deleted. */
     pick: (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []),

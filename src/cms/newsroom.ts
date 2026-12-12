@@ -17,7 +17,7 @@ const METHODS: Record<Method, 'read' | 'write'> = {
   listQueue: 'read', listMedia: 'read', updateMedia: 'write', deleteMedia: 'write', listCategories: 'read', saveCategory: 'write',
   deleteCategory: 'write', listTags: 'read', saveTag: 'write', deleteTag: 'write', listPlacements: 'read', listCampaigns: 'read',
   saveCampaign: 'write', deleteCampaign: 'write', getHomepage: 'read', saveHomepage: 'write', getAnalytics: 'read', getSettings: 'read',
-  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', listRevisions: 'read', listNotifications: 'read',
+  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', listRevisions: 'read', listNotifications: 'read', setBreaking: 'write',
 };
 
 export function isMethod(value: unknown): value is Method {
@@ -103,6 +103,9 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
       if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(s.canonicalBase)) throw new AdminServiceError('Canonical base URL must be an https:// origin.', 'validation');
       return [s];
     }
+    case 'setBreaking':
+      if (typeof first !== 'string' || !ID.test(first) || typeof second !== 'boolean' || (args[2] !== undefined && !isDate(args[2]))) throw invalid('request');
+      return [first, second, args[2]];
     default:
       return args.map((a) => (a !== undefined && !(['string', 'number', 'boolean'].includes(typeof a)) && !isObject(a) ? undefined : a));
   }
@@ -147,6 +150,13 @@ function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, metho
         }
       }
     }
+    // Breaking news: a save may only raise or withdraw the request; activation is setBreaking's job (editors only).
+    const wantsBreaking = Boolean((incoming.breaking as { requested?: unknown } | undefined)?.requested === true);
+    const current = stored?.breaking ?? {};
+    const next = { ...current, requested: wantsBreaking && !current.active, requestedBy: wantsBreaking ? (current.requested ? current.requestedBy : actor.userId) : null };
+    if (!next.requested) { delete next.requestedBy; }
+    incoming.breaking = next.requested || current.active || current.activatedAt ? next : undefined;
+    if (!incoming.breaking) delete incoming.breaking;
     // Editor feedback is only ever set through setVersionStatus, never by a save from the browser.
     for (const [lang, v] of Object.entries(incoming.versions)) {
       if (!v) continue;
@@ -197,6 +207,7 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   if (!isWrite(method)) return result;
   await persist(before, db);
   for (const revision of revisions) await writeRow(revision.key, 'revision', revision, -Date.now());
+  if (method === 'saveArticle') await notifyBreakingRequest(before, input[0] as AdminArticle, actor);
   if (method === 'setVersionStatus') await notifyStatus(db, input, actor);
   // The public site reads the last *published* layout, so drafts stay private.
   if (method === 'saveHomepage' && input[1] === true) await writeRow('doc:homepage-live', 'doc', result as HomepageConfig);
@@ -263,6 +274,18 @@ async function notifyStatus(db: Awaited<ReturnType<typeof loadDatabase>>, input:
   else if (status === 'changes_requested' && article?.ownerId) row = { ...base, kind: 'changes_requested', message: 'Changes requested', toUser: article.ownerId, from: actor.userId };
   else if (status === 'published' && article?.ownerId && article.ownerId !== actor.userId) row = { ...base, kind: 'published', message: 'Published', toUser: article.ownerId, from: actor.userId };
   if (row) await writeRow(`notification:${row.id}`, 'notification', row, -Date.now());
+}
+
+async function notifyBreakingRequest(before: Map<string, string>, saved: AdminArticle, actor: NewsroomActor) {
+  const previous = before.get(`article:${saved.id}`);
+  const wasRequested = previous ? Boolean((JSON.parse(previous) as AdminArticle).breaking?.requested) : false;
+  if (!saved.breaking?.requested || wasRequested) return;
+  const lang: Lang = saved.versions.en ? 'en' : 'bn';
+  const id = `n-${Date.now()}-${randomUUID().slice(0, 8)}`;
+  await writeRow(`notification:${id}`, 'notification', {
+    id, at: new Date().toISOString(), articleId: saved.id, lang, headline: saved.versions[lang]?.headline ?? 'Untitled',
+    kind: 'breaking_requested', message: 'Breaking-news priority requested', toRole: 'EDITOR', from: actor.userId,
+  }, -Date.now());
 }
 
 async function listRevisions(id: unknown, actor: NewsroomActor): Promise<ArticleRevision[]> {

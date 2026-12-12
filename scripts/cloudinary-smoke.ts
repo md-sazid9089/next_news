@@ -41,7 +41,7 @@ for (const path of images) {
       const s = Date.now();
       const r = await fetch(signedUrl(cfg, v.publicId, v.version, variant), { headers: { Accept: accept } });
       const body = Buffer.from(await r.arrayBuffer());
-      console.log(`${variant.padEnd(5)} accept=${accept.split(',')[0].padEnd(10)} HTTP ${r.status} ${r.headers.get('content-type')} ${body.length} B ${Date.now() - s} ms cache=${r.headers.get('cache-control')}`);
+      console.log(`${variant.padEnd(5)} accept=${(accept.split(',')[0] ?? '').padEnd(10)} HTTP ${r.status} ${r.headers.get('content-type')} ${body.length} B ${Date.now() - s} ms cache=${r.headers.get('cache-control')}`);
       if (variant === 'og') break;
     }
   }

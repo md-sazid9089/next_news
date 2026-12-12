@@ -70,6 +70,7 @@ export const METHOD_PERMISSIONS: Record<string, Permission> = {
   getSettings: 'content.read',
   listRevisions: 'content.read',
   listNotifications: 'content.read',
+  setBreaking: 'article.publish',
   saveArticle: 'article.write-own',
   setVersionStatus: 'article.write-own',
   uploadMedia: 'media.upload',

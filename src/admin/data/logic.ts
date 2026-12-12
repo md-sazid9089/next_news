@@ -145,6 +145,26 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     return clone(article);
   }, { read: false }),
 
+  setBreaking: (id, active, expiresAt) => latency(() => {
+    const article = database().articles.find((a) => a.id === id);
+    if (!article) throw new AdminServiceError('That article no longer exists.', 'not-found');
+    if (active) {
+      if (!Object.values(article.versions).some((v) => v?.status === 'published')) {
+        throw new AdminServiceError('Publish the story before showing it as breaking news.', 'validation');
+      }
+      if (expiresAt !== undefined) {
+        const end = Date.parse(expiresAt);
+        if (Number.isNaN(end) || end <= Date.now() || end > Date.now() + 7 * 86_400_000) throw new AdminServiceError('Choose an end time within the next 7 days.', 'validation');
+      }
+      article.breaking = { active: true, activatedAt: new Date().toISOString(), ...(expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {}) };
+    } else {
+      article.breaking = { ...(article.breaking ?? {}), active: false, requested: false };
+    }
+    article.updatedAt = new Date().toISOString();
+    log('updated', headlineOf(article), active ? `Breaking news on${expiresAt ? ` until ${expiresAt}` : ''}` : 'Breaking news removed', id);
+    return clone(article);
+  }, { read: false }),
+
   deleteArticle: (id) => latency(() => {
     const store = database().articles;
     const index = store.findIndex((a) => a.id === id);

@@ -38,6 +38,8 @@ export interface AdminContentService {
   setVersionStatus(id: string, lang: Lang, status: ArticleStatus, scheduledFor?: string, expectedUpdatedAt?: string, note?: string): Promise<AdminArticle>;
   /** Earlier texts of an article, newest first. Restoring loads one into the editor as an unsaved change. */
   listRevisions(id: string): Promise<ArticleRevision[]>;
+  /** Editors: turn the breaking-news banner on (optionally until `expiresAt`) or off immediately. */
+  setBreaking(id: string, active: boolean, expiresAt?: string): Promise<AdminArticle>;
   /** Review notifications for the signed-in staff member, newest first. */
   listNotifications(): Promise<NewsroomNotification[]>;
   deleteArticle(id: string): Promise<void>;

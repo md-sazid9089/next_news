@@ -64,6 +64,17 @@ export interface AdminArticle {
   ownerId?: string;
   /** Staff accounts an editor assigned to the story; they may edit it as a journalist. */
   assignees?: string[];
+  /** Breaking-news banner. Anyone may request it; only editors activate, expire or remove it (server-enforced). */
+  breaking?: BreakingState;
+}
+
+export interface BreakingState {
+  requested?: boolean;
+  requestedBy?: string | null;
+  active?: boolean;
+  activatedAt?: string;
+  /** Optional automatic end of the banner. */
+  expiresAt?: string;
 }
 
 export type AttentionCode = 'missing-image' | 'missing-alt' | 'missing-translation' | 'missing-seo' | 'schedule-passed' | 'missing-excerpt';
