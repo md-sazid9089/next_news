@@ -102,7 +102,8 @@ test('publishing, drafts, sanitising and unpublishing reach the public site', as
     expect(await pub.content()).not.toContain(bnHeadline);
 
     // Listings and search pick it up without a rebuild.
-    await pub.goto(`/search?q=${stamp}`);
+    // /en restores the English preference that the Bangla visit above remembered.
+    await pub.goto(`/en/search?q=${stamp}`);
     await expect(pub.getByRole('link', { name: headline }).first()).toBeVisible();
 
     // Persistence: a fresh admin request reads it back from the database.

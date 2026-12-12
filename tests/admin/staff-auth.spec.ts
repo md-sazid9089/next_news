@@ -40,6 +40,7 @@ async function noOverflow(page: Page) {
 async function navLabels(page: Page): Promise<string[]> {
   const menu = page.getByRole('button', { name: 'Open navigation' });
   if (await menu.isVisible()) await menu.click();
+  await page.getByRole('navigation').getByRole('link').first().waitFor();
   const labels = await page.getByRole('navigation').getByRole('link').allInnerTexts();
   const close = page.getByRole('button', { name: 'Close navigation' });
   if (await close.isVisible()) await close.click();

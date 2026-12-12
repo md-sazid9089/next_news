@@ -71,7 +71,7 @@ test.describe('console', () => {
   const MODULES: [string, string | RegExp][] = [
     ['News & Articles', 'News & Articles'],
     ['Article Editor', 'Untitled article'],
-    ['Publishing Queue', 'Publishing Queue'],
+    ['Publishing Queue', 'Review Queue'],
     ['Language Manager', 'Language Manager'],
     ['Homepage Manager', 'Homepage Manager'],
     ['Media Library', 'Media Library'],
