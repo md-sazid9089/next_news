@@ -171,3 +171,8 @@ The command took about 16 s, including container start. Afterwards `seed-e2e` re
 - Rollback: promote `lcd1aav56` (same code, transition mode) or `4sytzto90` (pre-release code, transition mode); or set `STAFF_AUTH_MODE=transition` and redeploy.
 - Smoke (light, no DB-heavy runs): `/`, `/bn`, `/news`, `/bn/news`, an article in both languages 200 with noindex and og:title/og:image; staff key gate shown with and without `?legacy=1`.
 - Open: production email delivery not yet observed end to end (the owner can test with "Forgot password"); `/robots.txt` returns 404 (pages carry noindex); production Neon transfer stays over the free allowance until 1 Jan.
+
+## 18. Branding: custom wordmark (12 Dec 2026)
+- The owner's blackletter wordmark replaces the old SVG nameplate path (`nameplatePath.ts` removed). Assets: `public/branding/tnn-logo-dark.png` (black ink, for light backgrounds) and `tnn-logo-light.png` (white ink, for dark backgrounds), both trimmed, transparent, 1200px wide; paths in `brand.logo.wordmarkDark` / `wordmarkLight`.
+- `src/components/layout/Wordmark.tsx` renders it in the desktop masthead (220x64 box, tagline below), the mobile bar (30px tall, 26px under 381px; replaces the old N monogram + "TNN") and the footer. All current surfaces are light, so the dark variant is used everywhere; `tone="light"` is ready for a dark surface.
+- Favicon, app icons, OG image and JSON-LD logo are unchanged: no compact mark was supplied, and the horizontal wordmark is not forced into an icon. Newsroom/admin shows the brand as text only, so it is unchanged.

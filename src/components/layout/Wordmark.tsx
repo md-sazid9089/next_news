@@ -4,35 +4,34 @@ import Link from '@/components/i18n/LocaleLink';
 import { t } from '@/i18n/messages';
 import { useLocale } from '@/i18n/useLocale';
 import { brand } from '@/config/brand';
-import { NAMEPLATE_PATH } from './nameplatePath';
 import styles from './Wordmark.module.css';
 
+/** Intrinsic size of the wordmark PNGs; passed to <img> so the box is reserved before the image loads (no CLS). */
+const LOGO_WIDTH = 1200;
+const LOGO_HEIGHT = 236;
+
 /**
- * The Next News nameplate. Desktop and footer use the full blackletter wordmark; the mobile bar uses a
- * compact N mark plus TNN so the header height and navigation controls stay unchanged.
+ * The Next News nameplate: the custom blackletter wordmark. The header, mobile bar and footer all sit on
+ * light backgrounds, so they use the dark-ink variant; `tone="light"` switches to the white variant for dark surfaces.
  */
-export function Wordmark({ size = 'header', showTag = true }: { size?: 'header' | 'footer' | 'mobile'; showTag?: boolean }) {
+export function Wordmark({
+  size = 'header',
+  showTag = true,
+  tone = 'dark',
+}: {
+  size?: 'header' | 'footer' | 'mobile';
+  showTag?: boolean;
+  tone?: 'dark' | 'light';
+}) {
   const locale = useLocale();
   const label = t(locale, 'homeLabel', { brand: brand.name });
-
-  if (size === 'mobile') {
-    return (
-      <Link href="/" className={`${styles.wordmark} ${styles.mobile}`} aria-label={label}>
-        <span className={styles.monogram} aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element -- SVG wordmark asset is intentionally lightweight. */}
-          <img src={brand.logo.dark} alt="" width={30} height={30} />
-          <span className={styles.shortName}>{brand.shortName}</span>
-        </span>
-      </Link>
-    );
-  }
+  const src = tone === 'light' ? brand.logo.wordmarkLight : brand.logo.wordmarkDark;
 
   return (
     <Link href="/" className={`${styles.wordmark} ${styles[size]}`} aria-label={label}>
-      <svg className={styles.art} viewBox="0 0 220 64" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-        <path d={NAMEPLATE_PATH} fill="currentColor" />
-      </svg>
-      {showTag && <span className={styles.tag}>{brand.tagline}</span>}
+      {/* eslint-disable-next-line @next/next/no-img-element -- static brand asset with fixed intrinsic size. */}
+      <img className={styles.art} src={src} alt="" width={LOGO_WIDTH} height={LOGO_HEIGHT} decoding="async" fetchPriority={size === 'footer' ? 'auto' : 'high'} />
+      {showTag && size !== 'mobile' && <span className={styles.tag}>{brand.tagline}</span>}
     </Link>
   );
 }
