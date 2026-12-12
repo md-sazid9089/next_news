@@ -51,17 +51,14 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 |---|---|---|---|
 | 1 Auth & security | Yes (earlier sessions) | Unit 28/28. Earlier staff E2E: 22 passed, 2 skipped. | Preview yes. Production code is present but in `legacy` mode. |
 | 2 Editorial workflow | Review workflow, Publish Both, revisions, notifications, queue polling, Facebook share panel, article OG/hreflang | Typecheck and lint clean, unit tests. **No new E2E yet.** | Branch preview |
-| 3 Cloudinary | Signed upload, verification, private drafts, responsive delivery, safe delete | Unit tests (including Cloudinary's documented signature vector). Live upload, verification, variants and deletion checked against the real account (§10). Browser upload through the console not yet E2E-tested. | Branch preview (falls back to Postgres uploads) |
+| 3 Cloudinary | Signed upload, verification, private drafts, responsive delivery, safe delete | Unit tests (including Cloudinary's documented signature vector). Live upload, verification, variants and deletion checked against the real account (§10). Browser upload through the console E2E-tested (§13). | Branch preview (falls back to Postgres uploads) |
 
 **Not done yet (honest list):**
-- Rich-text editor upgrade: images in body, tables, embeds, find/replace, fullscreen (Phase 2 §12).
-- Side-by-side EN/BN editor layout.
+- Side-by-side EN/BN: exists as the Languages screen (`LanguagesScreen.tsx`); the main editor still uses language tabs.
 - Media Library: crop/focal point, EN/BN captions, usage references.
 - Migration of old Postgres uploads to Cloudinary.
 - Cloudinary usage panel (`usage()` exists but is not shown in the UI).
 - Performance measurements.
-- Preview emergency recovery drill.
-- - New Playwright specs for Phases 2 and 3.
 
 ## 6. Environment variable names (values only in Vercel / git-ignored `.env*.local`)
 
@@ -78,16 +75,14 @@ Preview variables are scoped to the git branch. `claude/project-thread-zgieze` h
 ## 8. Blockers and owner actions
 
 1. Resend: both keys are in Vercel (preview branch and production). Production email stays off until `EMAIL_TRANSPORT=resend` is set as part of owner activation. On 12 Dec the domain was verified and a real test email from security@auth.nextnews.online was delivered to the technical inbox (Resend email id 01a269d5…, events sent and delivered).
-2. Cloudinary: the preview key and secret are in. Production needs its own key (`vercel env add CLOUDINARY_API_KEY production`, then `CLOUDINARY_API_SECRET`) before release.
+2. Cloudinary: preview and production each have their own key and secret, and `CLOUDINARY_CLOUD_NAME` is set for both (names checked 12 Dec).
 3. Owner activation (production Super Admin): see `PHASE_1_IMPLEMENTATION_REPORT.md` §8.
 
 ## 9. Next execution step
 
-Once the keys are in, redeploy the branch preview. Then:
-1. Send a real test email.
-2. Upload a real photo and measure bytes, Content-Type and LCP.
-3. Write Playwright specs for submit → request changes → resubmit → approve, publish-conflict 409, and Cloudinary upload/delete.
-4. Then start the rich-text editor work.
+1. Owner activation (see §8.3), then the release PR to `main` once the owner approves.
+2. Media Library extras: crop/focal point, EN/BN captions, usage panel; migrate old Postgres uploads.
+3. Performance measurements (LCP, CLS, transfer) before and after on the preview.
 
 ## 10. Cloudinary live check (12 Dec 2026, `scripts/cloudinary-smoke.ts`, folder `tnn/preview`)
 
@@ -117,3 +112,28 @@ Once the keys are in, redeploy the branch preview. Then:
 Measured: the publish call took 363–368 ms, and the public article page was live 1.7–1.8 s after publishing.
 
 Runner note: the Docker image has no browsers. Run Playwright from a host checkout with `@playwright/test@1.49.1` and load env files with a parser, not `source`, because passwords contain shell characters.
+
+## 12. Recovery drill (12 Dec 2026, `tests/admin/recovery-drill.spec.ts`, preview database, test Super Admin only)
+
+**Passed.** The opt-in spec (`RECOVERY_DRILL=1`) runs the real `pnpm staff:admin recover-owner` in the Docker app container against the preview database, then checks the runbook's promises:
+- A non-Super-Admin address is refused.
+- The existing session is signed out.
+- The emailed (test mailbox) link works once and does not reveal the newsroom address.
+- The old password stops working; the new one leads to a fresh Google Authenticator enrollment with ten new recovery codes.
+- An `owner.recovery` audit event is recorded.
+
+The command took about 16 s, including container start. Afterwards `seed-e2e` restored the shared test accounts.
+
+**Bug found and fixed:** `payload run` drops `--name value` flags before the script sees them, so the documented `recover-owner --email … --reason …` (and `bootstrap-owner --link-file …`) could not work. Options are now written `name=value`, for example `pnpm staff:admin recover-owner email=… reason="lost phone" link-file=./owner-reset.txt`. The runbooks were updated.
+
+## 13. Rich-text body (12 Dec 2026)
+
+- Toolbar: image from the Media Library (with caption and credit), table (columns × rows, add row), YouTube or Facebook embed, find and replace (text only, never tags), full screen (Esc to leave), and a mobile "More" menu. Paste is always plain text.
+- One allow-list sanitiser (`src/cms/sanitize.ts`) runs in the browser and again on the server. It keeps Media Library images (`/img/<id>/w…` or `/media/…`), figures, simple tables and approved embeds stored as `data-embed` attributes. Raw iframes, scripts, outside image URLs and all other attributes are dropped.
+- Readers (`src/lib/bodyHtml.ts`): embeds become lazy iframes (youtube-nocookie.com, Facebook plugin page); body images get a responsive `srcset` (480/768/1200), lazy loading and async decoding; tables scroll sideways on phones. Draft images in the editor load through the staff image route.
+
+**E2E (`tests/admin/editor-body.spec.ts`, branch preview `p53h6vl4p`, desktop Chromium): 4 of 4 passed.**
+- Toolbar: table, YouTube embed, refusal of other embed addresses, find and replace, full screen and Esc.
+- Phone (390 px): essentials shown, the rest behind More, no sideways scroll.
+- A real photo uploaded through the Media Library goes straight to Cloudinary (the browser posts to api.cloudinary.com; it appeared in the library about 5.3 s later). Staff see it (302), readers get 404 until a published story uses it.
+- After publishing: table, youtube-nocookie and Facebook plugin iframes, body image with `srcset` and lazy loading served to readers (302). A raw iframe, script and outside image were stripped and no script ran. Deleting the image removed it (private address 404).
