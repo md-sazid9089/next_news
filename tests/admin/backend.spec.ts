@@ -279,10 +279,12 @@ test('media uploads are stored, served and protected, and deleting one reaches e
     });
     expect(fake.status()).toBe(400);
 
-    // Deleting it reaches a reader who already has it in their browser cache: the next visit no longer shows it.
+    // An image still used by a story cannot be deleted; it is replaced there first.
+    await api(page.request, 'deleteMedia', [asset.id], 409);
+    const current = await api<Article>(page.request, 'getArticle', [id]);
+    await api(page.request, 'saveArticle', [{ ...current, image: null }, 'QA remove image']);
+    // Deleting it then reaches a reader who already has it in their browser cache.
     await api(page.request, 'deleteMedia', [asset.id]);
-    await pub.goto(url);
-    await expect.poll(loadedWidth).toBe(0);
     expect((await pub.goto(asset.src))?.status()).toBe(404);
   } finally {
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
