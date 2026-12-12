@@ -1,9 +1,14 @@
 # Runs the Playwright suite (desktop and mobile) against a Vercel Preview deployment, never production.
 # On a pull request it waits for Vercel to deploy the head commit and tests that preview (the branch URL from the
 # Vercel bot's comment). It can also be started by hand with any preview URL.
-# The admin and backend tests (which write, then delete, QA content in the preview database) run only when the
-# PREVIEW_ADMIN_PATH, PREVIEW_ADMIN_ACCESS_KEY and PREVIEW_ADMIN_SUPER_KEY repository secrets are set; without them
-# they are skipped and the public-site tests still run.
+# The admin and backend tests (which write, then delete, QA content in the preview database) need PREVIEW_ADMIN_PATH
+# plus one of two credential sets, stored as repository secrets:
+#  - staff mode (STAFF_AUTH_MODE=staff on the preview): PREVIEW_E2E_STAFF_KEY, PREVIEW_E2E_STAFF_PASSWORD,
+#    PREVIEW_E2E_TOTP_SUPER, PREVIEW_E2E_TOTP_EDITOR and PREVIEW_E2E_MAILBOX_SECRET — the preview-only test accounts
+#    created by `pnpm staff:admin seed-e2e`, never the owner's account;
+#  - legacy mode: PREVIEW_ADMIN_ACCESS_KEY and PREVIEW_ADMIN_SUPER_KEY.
+# Without them the admin tests are skipped and the public-site tests still run. GitHub does not give secrets to
+# pull requests from forks, so untrusted code never sees them, and the target is always a *.vercel.app preview.
 name: End-to-end tests
 
 on:
@@ -88,9 +93,14 @@ jobs:
           ADMIN_PATH: ${{ secrets.PREVIEW_ADMIN_PATH }}
           ADMIN_ACCESS_KEY: ${{ secrets.PREVIEW_ADMIN_ACCESS_KEY }}
           ADMIN_SUPER_KEY: ${{ secrets.PREVIEW_ADMIN_SUPER_KEY }}
+          E2E_STAFF_KEY: ${{ secrets.PREVIEW_E2E_STAFF_KEY }}
+          E2E_STAFF_PASSWORD: ${{ secrets.PREVIEW_E2E_STAFF_PASSWORD }}
+          E2E_TOTP_SUPER: ${{ secrets.PREVIEW_E2E_TOTP_SUPER }}
+          E2E_TOTP_EDITOR: ${{ secrets.PREVIEW_E2E_TOTP_EDITOR }}
+          E2E_MAILBOX_SECRET: ${{ secrets.PREVIEW_E2E_MAILBOX_SECRET }}
         run: npx playwright test --reporter=list --trace=retain-on-failure ${GREP:+--grep "$GREP"}
 
-      # Failure screenshots and traces of the public pages only: admin traces would record the access keys.
+      # Failure screenshots and traces of the public pages only: admin traces would record keys, passwords and codes.
       - name: Keep failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
