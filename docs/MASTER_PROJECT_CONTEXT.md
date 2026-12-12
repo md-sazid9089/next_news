@@ -101,3 +101,19 @@ Once the keys are in, redeploy the branch preview. Then:
 - First request for each variant (transform) takes about 0.5–0.7 s. Cached requests take 36–82 ms.
 - `f_auto` served WebP or JPEG. **It did not serve AVIF on this account**, even with `Accept: image/avif`.
 - Delivery headers are `private, immutable, max-age=2592000`. A browser that already loaded an image may keep showing it from its own cache after deletion. New requests get 404.
+
+## 11. Workflow E2E (12 Dec 2026, `tests/admin/workflow.spec.ts`, desktop Chromium, branch preview `c3yoekc06`)
+
+**5 of 5 passed.** The tests cover:
+- Journalist submit, and refusal of direct publish, schedule and status tampering (403).
+- The editor queue and notifications.
+- Request changes: feedback is required (400 without it).
+- The journalist cannot forge the review note.
+- Resubmission and the revision list.
+- A stale-review publish is refused (409), while publishing the fresh text succeeds.
+- Article OG type.
+- Breaking banner: on, off, and journalist activation refused (403).
+
+Measured: the publish call took 363–368 ms, and the public article page was live 1.7–1.8 s after publishing.
+
+Runner note: the Docker image has no browsers. Run Playwright from a host checkout with `@playwright/test@1.49.1` and load env files with a parser, not `source`, because passwords contain shell characters.
