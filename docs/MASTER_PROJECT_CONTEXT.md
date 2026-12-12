@@ -76,7 +76,7 @@ Preview variables are scoped to the git branch. `claude/project-thread-zgieze` h
 
 ## 8. Blockers and owner actions
 
-1. Resend production key: `vercel env add RESEND_API_KEY production`. The preview key is in. On 12 Dec the domain was verified and a real test email from security@auth.nextnews.online was delivered to the technical inbox (Resend email id 01a269d5…, events sent and delivered).
+1. Resend: both keys are in Vercel (preview branch and production). Production email stays off until `EMAIL_TRANSPORT=resend` is set as part of owner activation. On 12 Dec the domain was verified and a real test email from security@auth.nextnews.online was delivered to the technical inbox (Resend email id 01a269d5…, events sent and delivered).
 2. Cloudinary API key and secret: `vercel env add CLOUDINARY_API_KEY preview claude/project-thread-zgieze`, then the same for `CLOUDINARY_API_SECRET`. Use separate credentials for production.
 3. Owner activation (production Super Admin): see `PHASE_1_IMPLEMENTATION_REPORT.md` §8.
 
