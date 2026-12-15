@@ -304,7 +304,7 @@ function settings(): SiteSettings {
     showDemoDisclaimer: true,
     seo: {
       en: { title: `${brand.name} — ${brand.tagline}`, description: brand.description, keywords: 'Bangladesh news, Dhaka, business, sports, opinion', ogLocale: 'en_US' },
-      bn: { title: `${brand.name} — শিরোনামের বাইরে`, description: 'আধুনিক ডিজিটাল প্রকাশনা প্রদর্শনের জন্য তৈরি একটি শিক্ষামূলক সংবাদ প্ল্যাটফর্ম।', keywords: 'বাংলাদেশ, সংবাদ, ঢাকা, বাণিজ্য, খেলাধুলা', ogLocale: 'bn_BD' },
+      bn: { title: `${brand.name} — শিরোনামের বাইরে`, description: 'The Next News একটি ডিজিটাল সংবাদ প্ল্যাটফর্ম, যা ইংরেজি ও বাংলায় সময়োপযোগী সংবাদ, গভীর বিশ্লেষণ এবং গুরুত্বপূর্ণ গল্প পৌঁছে দেয়।', keywords: 'বাংলাদেশ, সংবাদ, ঢাকা, বাণিজ্য, খেলাধুলা', ogLocale: 'bn_BD' },
     },
   };
 }

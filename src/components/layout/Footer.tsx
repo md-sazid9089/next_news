@@ -44,7 +44,6 @@ function pageTitle(slug: string, locale: Locale): string {
 
 /** Design D footer: charcoal, four link columns, an oversized white wordmark, then legal links. Server-rendered, no data queries. */
 export function Footer({ locale = 'en' }: { locale?: Locale }) {
-  const year = new Date().getFullYear();
   const isBn = locale === 'bn';
   return (
     <footer className={styles.footer}>
@@ -115,8 +114,8 @@ export function Footer({ locale = 'en' }: { locale?: Locale }) {
 
         <div className={styles.legal}>
           <div className={styles.legalText}>
-            <p className={styles.copyright}>© {year} {brand.name} <span aria-hidden="true">·</span> {t(locale, 'credit')}</p>
-            <p className={styles.notice}>{brand.name} {t(locale, 'footerNotice')}</p>
+            <p className={styles.copyright}>{t(locale, 'credit')}</p>
+            <p className={styles.notice}>{t(locale, 'footerNotice')}</p>
           </div>
           <ul className={styles.legalLinks} aria-label={t(locale, 'footerLegal')}>
             {legal.map((slug) => (

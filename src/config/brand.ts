@@ -15,7 +15,7 @@ export const brand = {
   multimediaName: 'Next Multimedia',
   premiumSectionName: 'TNN+',
   tagline: 'Beyond the Headlines',
-  description: 'An independent educational news platform featuring demonstration news, analysis, business, sports and culture.',
+  description: 'The Next News is a digital news platform delivering timely news, insightful analysis and stories that matter, in both English and Bangla.',
   siteUrl: normalizeSiteUrl(configuredSiteUrl || fallbackSiteUrl),
   logo: {
     primary: '/branding/logo-primary.png',
