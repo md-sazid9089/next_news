@@ -1,5 +1,5 @@
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-const fallbackSiteUrl = 'https://zippy-carbon-v09j4mq.tmp.now';
+const fallbackSiteUrl = 'https://www.nextnews.online';
 
 function normalizeSiteUrl(url: string): string {
   const withProtocol = /^https?:\/\//.test(url) ? url : `https://${url}`;

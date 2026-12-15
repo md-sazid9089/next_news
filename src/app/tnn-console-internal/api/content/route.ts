@@ -25,6 +25,8 @@ const fail = (error: string, code: AdminServiceError['code'], status = STATUS[co
 function publish() {
   clearContentCache();
   revalidatePath('/[locale]', 'layout');
+  revalidatePath('/sitemap.xml');
+  revalidatePath('/news-sitemap.xml');
 }
 
 export async function POST(request: NextRequest) {

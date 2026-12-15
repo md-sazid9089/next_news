@@ -10,6 +10,7 @@ import { t } from '@/i18n/messages';
 import { getContent } from '@/lib/content';
 import { ibmPlexSerif, inter, libreCaslonCondensed, notoSansBengali, notoSerifBengali, unifraktur } from '../fonts';
 import '@/styles/tokens.css';
+import { indexingEnabled } from '@/lib/indexing';
 import '@/styles/globals.css';
 import '@/styles/typography.css';
 import '@/styles/responsive.css';
@@ -45,7 +46,9 @@ export const metadata: Metadata = {
     description: brand.description,
     images: [brand.logo.ogImage],
   },
-  robots: { index: false, follow: false },
+  robots: indexingEnabled
+    ? { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } }
+    : { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
@@ -75,6 +78,18 @@ export default async function RootLayout({ children, params }: { children: React
   return (
     <html lang={locale} className={fontClass} data-locale={locale}>
       <body className={locale === 'bn' ? 'bn' : undefined}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@graph': [
+                { '@type': 'NewsMediaOrganization', '@id': `${brand.siteUrl}/#organization`, name: brand.name, url: brand.siteUrl, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` } },
+                { '@type': 'WebSite', '@id': `${brand.siteUrl}/#website`, name: brand.name, url: brand.siteUrl, inLanguage: ['en', 'bn'], publisher: { '@id': `${brand.siteUrl}/#organization` } },
+              ],
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
         <a href="#main" className="skip-link">{t(locale, 'skipToContent')}</a>
         <TopAdvertisement />
