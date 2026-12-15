@@ -1,9 +1,13 @@
 import type { MetadataRoute } from 'next';
+import { brand } from '@/config/brand';
+import { indexingEnabled } from '@/lib/indexing';
 
-/**
- * The site is not open to search engines yet: every page also carries `noindex, nofollow`.
- * Change both together when indexing is switched on.
- */
+/** Blocks all crawling until indexing is switched on (see `@/lib/indexing`); pages carry a matching robots meta tag. */
 export default function robots(): MetadataRoute.Robots {
-  return { rules: [{ userAgent: '*', disallow: '/' }] };
+  if (!indexingEnabled) return { rules: [{ userAgent: '*', disallow: '/' }] };
+  return {
+    rules: [{ userAgent: '*', allow: '/', disallow: ['/api/', '/staff-account', '/search', '/bn/search'] }],
+    sitemap: [`${brand.siteUrl}/sitemap.xml`, `${brand.siteUrl}/news-sitemap.xml`],
+    host: brand.siteUrl,
+  };
 }

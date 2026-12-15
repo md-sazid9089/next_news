@@ -39,8 +39,21 @@ export async function ArticlePage({ article, locale = 'en' }: { article: Article
     datePublished: article.publishedAt,
     dateModified: article.updatedAt ?? article.publishedAt,
     author: author ? { '@type': 'Person', name: author.name, url: `${brand.siteUrl}${localePrefix}/author/${author.slug}` } : { '@type': 'Organization', name: brand.name },
-    publisher: { '@type': 'Organization', name: brand.name, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` } },
+    publisher: { '@type': 'NewsMediaOrganization', '@id': `${brand.siteUrl}/#organization`, name: brand.name, url: brand.siteUrl, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` } },
     mainEntityOfPage: `${brand.siteUrl}${canonicalPath}`,
+    inLanguage: locale,
+    articleSection: localizedCategory?.name ?? article.category,
+  };
+  const crumbs = [
+    { name: t(locale, 'home'), path: '/' },
+    { name: localizedCategory?.name ?? article.category, path: categoryHref(article.category) },
+    ...(article.subcategory ? [{ name: sectionLabel(article), path: categoryHref(article.category, article.subcategory) }] : []),
+    { name: article.headline, path: articlePath },
+  ];
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${brand.siteUrl}${localePrefix}${c.path === '/' && localePrefix ? '' : c.path}` })),
   };
 
   return (
@@ -70,7 +83,7 @@ export async function ArticlePage({ article, locale = 'en' }: { article: Article
         </aside>
 
         <article className={styles.article}>
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd).replace(/</g, '\\u003c') }} />
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([articleJsonLd, breadcrumbJsonLd]).replace(/</g, '\\u003c') }} />
           <h1 className={`headline ${styles.articleTitle}`}>
             {article.prefix && (
               <>
