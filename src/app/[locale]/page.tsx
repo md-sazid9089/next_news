@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Fragment, type ReactNode } from 'react';
 import { CategoryColumns } from '@/components/homepage/CategoryColumns';
 import { EditorsPick } from '@/components/homepage/EditorsPick';
@@ -17,6 +18,11 @@ import { getContent } from '@/lib/content';
 import styles from './page.module.css';
 
 export const revalidate = 60;
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return { alternates: { canonical: locale === 'bn' ? '/bn' : '/', languages: { en: '/', bn: '/bn' } } };
+}
 
 /** Sections that share one row on the page. */
 const GROUP: Record<string, string> = { 'top-news': 'opening', lead: 'opening', carousel: 'opening', supporting: 'opening', 'editors-pick': 'picks', multimedia: 'picks' };
