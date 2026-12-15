@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     default: `${brand.name} — ${brand.tagline}`,
     template: `%s | ${brand.name}`,
   },
-  description: `${brand.description} Demonstration content only.`,
+  description: brand.description,
   applicationName: brand.name,
   alternates: { canonical: '/' },
   icons: {

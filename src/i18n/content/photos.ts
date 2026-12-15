@@ -29,6 +29,6 @@ export function localizeImage(image: ArticleImage, locale: Locale): ArticleImage
   return {
     ...image,
     alt,
-    caption: image.caption ? `${alt}। চিত্র: এই শিক্ষামূলক ডেমোর জন্য এআই দিয়ে তৈরি।` : undefined,
+    caption: image.caption ? `${alt}। চিত্র: এআই দিয়ে তৈরি প্রতীকী ছবি।` : undefined,
   };
 }

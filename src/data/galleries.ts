@@ -5,7 +5,7 @@ const P = (key: string, alt: string, position = 'center'): ArticleImage => ({
   src: `/images/photos/${key}.jpg`,
   alt,
   position,
-  caption: `${alt}. Illustrative photo: AI-generated for this educational demo.`,
+  caption: `${alt}. Illustrative photo: AI-generated.`,
 });
 
 const pool: ArticleImage[] = [

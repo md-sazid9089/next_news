@@ -20,7 +20,7 @@ test.describe('homepage', () => {
       last = { x: box.x, y: box.y };
     }
     await expect(page.getByRole('tab', { name: "Editor's Pick" })).toBeVisible();
-    await expect(page.getByRole('contentinfo')).toContainText('Educational demonstration platform');
+    await expect(page.getByRole('contentinfo')).toContainText('© 2026 The Next News. All rights reserved.');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     // Every image on the page decodes.
@@ -160,7 +160,7 @@ test.describe('templates', () => {
     await page.goto('/next-multimedia');
     await page.getByRole('link', { name: /Inside the control room/ }).first().click();
     await page.getByRole('button', { name: 'Play video preview' }).click();
-    await expect(page.getByText('Demonstration playback')).toBeVisible();
+    await expect(page.getByText('Preview playback')).toBeVisible();
     await page.getByRole('button', { name: 'Pause' }).click();
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   });
@@ -194,7 +194,7 @@ test.describe('branding', () => {
     await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'The Next News');
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#172F4E');
     await expect(page.getByRole('contentinfo')).toContainText('© 2026 The Next News');
-    await expect(page.getByRole('contentinfo')).toContainText('educational news platform');
+    await expect(page.getByRole('contentinfo')).toContainText('digital news platform');
   });
 
   test('exposes TNN+ and Next Multimedia navigation and section branding', async ({ page }) => {

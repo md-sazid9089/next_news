@@ -107,7 +107,7 @@ function SettingsForm({ initial }: { initial: SiteSettings }) {
               <Field label="Articles per listing page" error={errors.articlesPerPage}>{(p) => <TextInput {...p} type="number" min={5} max={100} value={v.articlesPerPage} onChange={(e) => set('articlesPerPage', Number(e.target.value))} />}</Field>
               <div className={ui.full} style={{ display: 'grid', gap: 10 }}>
                 <Checkbox label="Allow search engines to index the public site" checked={v.allowIndexing} onChange={(e) => (e.target.checked ? set('allowIndexing', true) : setConfirmIndex(true))} />
-                <Checkbox label="Show the demonstration-content disclaimer" checked={v.showDemoDisclaimer} onChange={(e) => set('showDemoDisclaimer', e.target.checked)} />
+                <Checkbox label="Show the content disclaimer" checked={v.showDemoDisclaimer} onChange={(e) => set('showDemoDisclaimer', e.target.checked)} />
               </div>
             </div>
           )}

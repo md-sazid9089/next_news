@@ -33,7 +33,7 @@ function layout(heading: string, paragraphs: string[], action?: { label: string;
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:28px">
   <p style="margin:0 0 18px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280">The Next News · Newsroom security</p>
   <h1 style="margin:0 0 16px;font-size:20px">${escape(heading)}</h1>${body}${button}
-  <p style="margin:24px 0 0;font-size:12px;color:#6b7280">The Next News is an educational demonstration newsroom. This message was sent automatically; we never ask for your password, authenticator codes or recovery codes by email.</p>
+  <p style="margin:24px 0 0;font-size:12px;color:#6b7280">This message was sent automatically; we never ask for your password, authenticator codes or recovery codes by email.</p>
   </div></body></html>`;
 }
 

@@ -31,7 +31,7 @@ function img(key: PhotoKey, position = 'center', bw = false): ArticleImage {
     src: `/images/photos/${key}${bw ? '-bw' : ''}.jpg`,
     alt: PHOTO_ALT[key],
     position,
-    caption: `${PHOTO_ALT[key]}. Illustrative photo: AI-generated for this educational demo.`,
+    caption: `${PHOTO_ALT[key]}. Illustrative photo: AI-generated.`,
   };
 }
 
@@ -73,7 +73,7 @@ function buildBody(seed: Seed): string[] {
     CATEGORY_CONTEXT[seed.cat] ?? CATEGORY_CONTEXT.news!,
     'Several people interviewed for this report asked that their names be withheld. Their accounts were consistent on the main points: the problem has been building for some time, and the response so far has been uneven across districts.',
     'Analysts noted that similar situations in the past were resolved only after sustained public attention, and that the coming months would show whether commitments made this week translate into measurable change.',
-    'This is demonstration copy published by The Next News, an educational news platform. It does not describe real events.',
+    'This article is illustrative content and does not describe real events.',
   ];
 }
 
