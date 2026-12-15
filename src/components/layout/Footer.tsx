@@ -8,9 +8,9 @@ import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import styles from './Footer.module.css';
 
-/** Intrinsic size of the large white wordmark (tnn-logo-light-2400.png); the 1200px file has the same ratio. */
-const WORDMARK_W = 2400;
-const WORDMARK_H = 470;
+/** Intrinsic size of the dark-ink wordmark (tnn-logo-dark.png). */
+const WORDMARK_W = 1200;
+const WORDMARK_H = 236;
 
 // Only routes that exist. Editorial Policy and Terms of Use have no page yet, so they are not linked.
 const explore = [
@@ -42,7 +42,7 @@ function pageTitle(slug: string, locale: Locale): string {
   return page ? localizeStaticPage(page, locale).title : slug;
 }
 
-/** Design D footer: charcoal, four link columns, an oversized white wordmark, then legal links. Server-rendered, no data queries. */
+/** Footer: four link columns, the dark wordmark and tagline, then legal links. Server-rendered, no data queries. */
 export function Footer({ locale = 'en' }: { locale?: Locale }) {
   const isBn = locale === 'bn';
   return (
@@ -100,9 +100,8 @@ export function Footer({ locale = 'en' }: { locale?: Locale }) {
           {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset with intrinsic size (no CLS). */}
           <img
             className={styles.wordmark}
-            src={brand.logo.wordmarkLight}
-            srcSet={`${brand.logo.wordmarkLight} 1200w, ${brand.logo.wordmarkLightLarge} 2400w`}
-            sizes="(min-width: 1440px) 1200px, 92vw"
+            src={brand.logo.wordmarkDark}
+            sizes="(max-width: 767px) 240px, 320px"
             width={WORDMARK_W}
             height={WORDMARK_H}
             alt={brand.name}
