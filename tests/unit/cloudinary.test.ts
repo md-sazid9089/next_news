@@ -37,8 +37,8 @@ describe('cloudinary', () => {
   it('builds signed, optimised delivery URLs from a fixed set of variants', () => {
     const cfg = cloudinaryConfig(ENV)!;
     const url = signedUrl(cfg, 'tnn/preview/cl-x', 42, 'w640');
-    const expected = createHash('sha1').update(`c_limit,w_640,q_auto,f_auto/v42/tnn/preview/cl-x${cfg.apiSecret}`).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').slice(0, 8);
-    assert.equal(url, `https://res.cloudinary.com/demo-cloud/image/authenticated/s--${expected}--/c_limit,w_640,q_auto,f_auto/v42/tnn/preview/cl-x`);
+    const expected = createHash('sha1').update(`c_limit,w_640,q_auto,f_jpg/v42/tnn/preview/cl-x${cfg.apiSecret}`).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').slice(0, 8);
+    assert.equal(url, `https://res.cloudinary.com/demo-cloud/image/authenticated/s--${expected}--/c_limit,w_640,q_auto,f_jpg/v42/tnn/preview/cl-x`);
     assert.equal(variantTransformation('og'), 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg');
     assert.equal(nearestWidth(500), 640);
     assert.equal(nearestWidth(3840), 1600);
@@ -46,7 +46,7 @@ describe('cloudinary', () => {
 
   it('applies the crop before every size and fills the social image around the focal point', () => {
     const edit = { width: 2000, height: 1000, crop: { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }, focal: { x: 0.3, y: 0.5 } };
-    assert.equal(variantTransformation('w640', edit), 'c_crop,h_600,w_1000,x_200,y_200/c_limit,w_640,q_auto,f_auto');
+    assert.equal(variantTransformation('w640', edit), 'c_crop,h_600,w_1000,x_200,y_200/c_limit,w_640,q_auto,f_jpg');
     // Focal point (600, 500) in the master is (400, 300) inside the crop.
     assert.equal(variantTransformation('og', edit), 'c_crop,h_600,w_1000,x_200,y_200/c_fill,g_xy_center,h_630,q_auto,w_1200,x_400,y_300,f_jpg');
     assert.equal(variantTransformation('og', { width: 2000, height: 1000, focal: { x: 0.5, y: 0.25 } }), 'c_fill,g_xy_center,h_630,q_auto,w_1200,x_1000,y_250,f_jpg');
