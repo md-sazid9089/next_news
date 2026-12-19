@@ -40,6 +40,8 @@ describe('cloudinary', () => {
     const expected = createHash('sha1').update(`c_limit,w_640,q_auto,f_jpg/v42/tnn/preview/cl-x${cfg.apiSecret}`).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').slice(0, 8);
     assert.equal(url, `https://res.cloudinary.com/demo-cloud/image/authenticated/s--${expected}--/c_limit,w_640,q_auto,f_jpg/v42/tnn/preview/cl-x`);
     assert.equal(variantTransformation('og'), 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg');
+    assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'GIF' }), 'c_limit,w_640,q_auto,f_gif');
+    assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'PNG' }), 'c_limit,w_640,q_auto,f_png');
     assert.equal(nearestWidth(500), 640);
     assert.equal(nearestWidth(3840), 1600);
   });
