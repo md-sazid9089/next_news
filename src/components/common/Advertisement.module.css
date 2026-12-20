@@ -1,3 +1,4 @@
 .slot { width: 100%; margin-inline: auto; }
 .link { display: block; }
 .img { width: 100%; height: auto; }
+.sponsored { display: block; margin-top: 4px; font-family: var(--font-ui); font-size: 11px; line-height: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--f-muted, #5b6472); }

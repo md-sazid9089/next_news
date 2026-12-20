@@ -25,7 +25,7 @@ describe('cloudinary', () => {
     assert.equal(t.fields.public_id, `tnn/preview/${t.assetId}`);
     assert.equal(t.fields.type, 'authenticated');
     assert.equal(t.fields.overwrite, 'false');
-    assert.equal(t.fields.allowed_formats, 'jpg,png,webp,gif');
+    assert.equal(t.fields.allowed_formats, 'jpg,png,webp,gif,avif');
     assert.equal(t.fields.transformation, 'c_limit,w_2400,h_2400');
     assert.ok(!JSON.stringify(t).includes(cfg.apiSecret), 'the secret never leaves the server');
     const { signature, ...signed } = t.fields;
@@ -42,6 +42,8 @@ describe('cloudinary', () => {
     assert.equal(variantTransformation('og'), 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg');
     assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'GIF' }), 'c_limit,w_640,q_auto,f_gif');
     assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'PNG' }), 'c_limit,w_640,q_auto,f_jpg');
+    assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'WEBP' }), 'c_limit,w_640,q_auto,f_webp');
+    assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'AVIF' }), 'c_limit,w_640,q_auto,f_jpg');
     assert.equal(nearestWidth(500), 640);
     assert.equal(nearestWidth(3840), 1600);
   });

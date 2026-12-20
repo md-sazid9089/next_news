@@ -1,11 +1,12 @@
 import { Advertisement } from '@/components/common/Advertisement';
-import { ads } from '@/data/advertisements';
+import { getAds } from '@/lib/ads';
 import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import styles from './MainNewsGrid.module.css';
 
 /** Column 4: stacked 300x250 units. */
-export function AdvertisementRail({ locale = 'en' }: { locale?: Locale }) {
+export async function AdvertisementRail({ locale = 'en' }: { locale?: Locale }) {
+  const ads = await getAds();
   return (
     <aside className={styles.railCol} aria-label={t(locale, 'advertisements')}>
       <div className={styles.rail}>

@@ -276,6 +276,8 @@ function assertUnused(db: Awaited<ReturnType<typeof loadDatabase>>, id: string) 
   if (users.length) {
     throw new AdminServiceError(`This image is used in ${users.length} article(s). Replace it there before deleting it.`, 'conflict');
   }
+  const ads = db.campaigns.filter((c) => markers.some((m) => c.creativeSrc.startsWith(m)));
+  if (ads.length) throw new AdminServiceError(`This image is the creative of ${ads.length} campaign(s). Change it there before deleting it.`, 'conflict');
 }
 
 const CONTENT_FIELDS = ['headline', 'excerpt', 'body', 'seo'] as const;

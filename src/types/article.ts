@@ -81,4 +81,7 @@ export interface Advertisement {
   width: number;
   height: number;
   href: string;
+  /** Set for newsroom campaigns (Advertisements manager); bundled house ads have none. */
+  campaignId?: string;
+  sponsored?: boolean;
 }

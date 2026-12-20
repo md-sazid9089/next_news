@@ -1,14 +1,15 @@
 import { Advertisement } from '@/components/common/Advertisement';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
-import { ads } from '@/data/advertisements';
+import { getAds } from '@/lib/ads';
 import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import type { Article } from '@/types/article';
 import styles from './Spotlight.module.css';
 
 /** Two large stories, four smaller ones beneath and a 300px advertising column. */
-export function Spotlight({ large, small, locale = 'en' }: { large: Article[]; small: Article[]; locale?: Locale }) {
+export async function Spotlight({ large, small, locale = 'en' }: { large: Article[]; small: Article[]; locale?: Locale }) {
+  const ads = await getAds();
   return (
     <section className={styles.section} aria-labelledby="spotlight">
       <SectionHeading title={t(locale, 'spotlight')} href="/slow-reads" />
