@@ -176,6 +176,14 @@ export interface Campaign {
   advertiser: string;
   placementId: string;
   creativeSrc: string;
+  youtubeUrl?: string;
+  advertiserBn?: string;
+  cta?: string;
+  ctaBn?: string;
+  plays?: number;
+  pauses?: number;
+  completions?: number;
+  videoErrors?: number;
   href: string;
   startsAt: string;
   endsAt: string;

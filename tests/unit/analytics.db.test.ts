@@ -7,7 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { after, before, describe, it } from 'node:test';
-import { SESSION_COOKIE, VISITOR_COOKIE, identify, ingest, purge, report, type PageInfo, type Queryable } from '../../src/analytics/core.ts';
+import { SESSION_COOKIE, VISITOR_COOKIE, adTotals, identify, ingest, purge, report, type PageInfo, type Queryable } from '../../src/analytics/core.ts';
 
 const url = process.env.ANALYTICS_TEST_DATABASE_URL;
 const require = createRequire(import.meta.url);
@@ -25,8 +25,10 @@ describe('analytics against PostgreSQL', { skip: !url || !pgDir ? 'set ANALYTICS
 
   before(async () => {
     await pool.query('DROP SCHEMA IF EXISTS analytics CASCADE');
-    const src = readFileSync('src/migrations/20261221_000000_analytics.ts', 'utf8');
-    await pool.query(src.slice(src.indexOf('sql`') + 4, src.indexOf('`);')));
+    for (const migration of ['20261221_000000_analytics', '20261221_010000_video_ads']) {
+      const src = readFileSync('src/migrations/' + migration + '.ts', 'utf8');
+      await pool.query(src.slice(src.indexOf('sql`') + 4, src.indexOf('`);')));
+    }
   });
   after(() => pool.end());
 
@@ -63,6 +65,11 @@ describe('analytics against PostgreSQL', { skip: !url || !pgDir ? 'set ANALYTICS
     // Admin/API paths are never recorded.
     assert.equal((await browser(CHROME, '192.0.2.4')('/api/health', now)).res.views, 0);
 
+    const playback = { e: ['play', 'pause', 'complete', 'video_error'].map((t) => ({ t, id: randomUUID(), c: 'cmp-a' })) };
+    for (let retry = 0; retry < 2; retry++) {
+      await ingest(db, { body: playback, identity: first.id, ua: CHROME, ownHost: 'www.nextnews.online', now, page });
+    }
+    assert.deepEqual((await adTotals(db)).get('cmp-a'), { impressions: 2, clicks: 1, plays: 1, pauses: 1, completions: 1, videoErrors: 1 });
     const week = await report(db, 7, now + 3 * 3_600_000);
     assert.equal(week.pageViews, 4);
     assert.equal(week.uniqueVisitors, 2);

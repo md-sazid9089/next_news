@@ -1,5 +1,6 @@
 'use client';
-
+import { VideoAd } from '@/components/common/VideoAd';
+import { isVideo, validDestination, youtubeId } from '@/lib/videoAds';
 import { Pause, Pencil, Play, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CampaignBadge, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, PageHeader, Select, Stat, Switch, Tabs, TextInput, ui, useToast } from '../components/ui';
@@ -28,7 +29,7 @@ export function AdsScreen() {
   }, []);
 
   const placementName = (id: string) => data.data?.placements.find((p) => p.id === id)?.name ?? id;
-  const creatives = useMemo(() => [...new Set((data.data?.campaigns ?? []).map((c) => c.creativeSrc))], [data.data]);
+  const creatives = useMemo(() => [...new Set((data.data?.campaigns ?? []).map((c) => c.creativeSrc).filter(Boolean))], [data.data]);
   const rows = useMemo(() => (data.data?.campaigns ?? []).filter((c) => (status === 'all' || campaignStatus(c) === status) && (!search || `${c.name} ${c.advertiser}`.toLowerCase().includes(search.toLowerCase()))), [data.data, status, search]);
   const counts = useMemo(() => {
     const out: Record<CampaignStatus, number> = { active: 0, scheduled: 0, expired: 0, paused: 0 };
@@ -111,7 +112,9 @@ export function AdsScreen() {
                             <td data-label="Placement">{placementName(c.placementId)}</td>
                             <td data-label="Schedule" className={s.nowrap}>{formatDate(c.startsAt)} – {formatDate(c.endsAt)}</td>
                             <td data-label="Status"><CampaignBadge status={campaignStatus(c)} /></td>
-                            <td data-label="Performance" className={s.nowrap}>{formatNumber(c.impressions)} imp · {c.impressions ? ((c.clicks / c.impressions) * 100).toFixed(2) : '0.00'}% CTR</td>
+                            <td data-label="Performance" className={s.nowrap}>{formatNumber(c.impressions)} imp · {c.impressions ? ((c.clicks / c.impressions) * 100).toFixed(2) : '0.00'}% CTR
+                              {isVideo(c.placementId) && <div className={s.sub}>{c.clicks} CTA clicks · {c.plays ?? 0} plays · {c.pauses ?? 0} pauses<br />{c.completions ?? 0} completions · {c.videoErrors ?? 0} errors</div>}
+                            </td>
                             <td>
                               <div className={ui.rowActions}>
                                 {campaignStatus(c) !== 'expired' && <Button size="sm" variant="ghost" iconOnly icon={c.paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />} busy={busy === c.id} onClick={() => togglePause(c)}>{c.paused ? `Resume ${c.name}` : `Pause ${c.name}`}</Button>}
@@ -166,6 +169,9 @@ function Placements({ placements, campaigns }: { placements: AdPlacement[]; camp
 function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { initial: Campaign; placements: AdPlacement[]; creatives: string[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const [c, setC] = useState(initial);
+  const video = isVideo(c.placementId);
+  const videoId = youtubeId(c.youtubeUrl);
+  const [bangla, setBangla] = useState(false);
   const [start, setStart] = useState(toDhakaInput(initial.startsAt));
   const [end, setEnd] = useState(toDhakaInput(initial.endsAt));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -198,6 +204,9 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
     if (!c.name.trim()) e.name = 'Campaign name is required.';
     if (!c.advertiser.trim()) e.advertiser = 'Advertiser is required.';
     if (!/^https:\/\/[^\s]+\.[^\s]+/.test(c.href)) e.href = 'Use a full https:// URL.';
+    if (!video && !c.creativeSrc) e.creative = 'Choose or upload an image.';
+    if (video && !videoId) e.youtubeUrl = 'Enter a YouTube watch, share, embed, live or Shorts URL using https.';
+    if (video && !validDestination(c.href)) e.href = 'Use a full https:// URL.';
     const startsAt = fromDhakaInput(start);
     const endsAt = fromDhakaInput(end);
     if (!startsAt) e.start = 'Start date is required.';
@@ -224,8 +233,19 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
         <div className={ui.formGrid}>
           <Field label="Campaign name" required error={errors.name}>{(p) => <TextInput {...p} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} data-autofocus />}</Field>
           <Field label="Advertiser" required error={errors.advertiser}>{(p) => <TextInput {...p} value={c.advertiser} onChange={(e) => setC({ ...c, advertiser: e.target.value })} />}</Field>
-          <Field label="Placement" required>{(p) => <Select {...p} value={c.placementId} onChange={(e) => setC({ ...c, placementId: e.target.value })}>{placements.map((pl) => <option key={pl.id} value={pl.id}>{pl.name} · {pl.size}</option>)}</Select>}</Field>
-          <Field label="Creative" hint="JPEG, PNG, GIF, WebP or AVIF. Animated GIF and WebP keep playing on the site.">{(p) => <Select {...p} value={c.creativeSrc} onChange={(e) => setC({ ...c, creativeSrc: e.target.value })}>{options.map((src) => <option key={src} value={src}>{src.startsWith('/img/') ? `Uploaded ${src.split('/')[2]!.slice(3, 11)}` : src.split('/').pop()}</option>)}</Select>}</Field>
+          <Field label="Placement" required>{(p) => <Select {...p} disabled={uploading} value={c.placementId} onChange={(e) => setC({ ...c, placementId: e.target.value, creativeSrc: c.creativeSrc || options[0] || '' })}>{placements.map((pl) => <option key={pl.id} value={pl.id}>{pl.name} · {pl.size}</option>)}</Select>}</Field>
+          {video ? <>
+            <Field label="Advertiser (Bangla)" hint="Optional. Defaults to the advertiser above.">{(p) => <TextInput {...p} maxLength={200} value={c.advertiserBn ?? ''} onChange={(e) => setC({ ...c, advertiserBn: e.target.value })} />}</Field>
+            <Field label="YouTube URL" className={ui.full} required error={errors.youtubeUrl} hint="Use an embeddable video. Confirm playback in the preview before activation.">{(p) => <TextInput {...p} type="url" maxLength={500} value={c.youtubeUrl ?? ''} onChange={(e) => setC({ ...c, youtubeUrl: e.target.value.trim() })} />}</Field>
+            <Field label="CTA (English)">{(p) => <TextInput {...p} maxLength={48} placeholder="Learn more" value={c.cta ?? ''} onChange={(e) => setC({ ...c, cta: e.target.value })} />}</Field>
+            <Field label="CTA (Bangla)">{(p) => <TextInput {...p} maxLength={48} placeholder="আরও জানুন" value={c.ctaBn ?? ''} onChange={(e) => setC({ ...c, ctaBn: e.target.value })} />}</Field>
+            {videoId && <div className={ui.full} style={{ maxWidth: c.placementId === 'spotlight-video' ? 360 : undefined }}>
+              <Switch label="Preview in Bangla" checked={bangla} onChange={setBangla} />
+              <VideoAd videoId={videoId} advertiser={(bangla && c.advertiserBn) || c.advertiser} locale={bangla ? 'bn' : 'en'}
+                cta={(bangla ? c.ctaBn : c.cta) || ''} href={validDestination(c.href) ? c.href : ''} sponsored={c.sponsored} premium={c.placementId === 'after-spotlight-video'} />
+            </div>}
+          </> : <>
+          <Field label="Creative" error={errors.creative} hint="JPEG, PNG, GIF, WebP or AVIF. Animated GIF and WebP keep playing on the site.">{(p) => <Select {...p} value={c.creativeSrc} onChange={(e) => setC({ ...c, creativeSrc: e.target.value })}>{options.map((src) => <option key={src} value={src}>{src.startsWith('/img/') ? `Uploaded ${src.split('/')[2]!.slice(3, 11)}` : src.split('/').pop()}</option>)}</Select>}</Field>
           <div style={{ alignSelf: 'end' }}>
             <input ref={fileInput} type="file" accept={IMAGE_MIME.join(',')} hidden onChange={(e) => upload(e.target.files?.[0])} data-testid="creative-upload" />
             <Button icon={<Upload size={15} aria-hidden />} busy={uploading} onClick={() => fileInput.current?.click()}>Upload creative</Button>
@@ -236,6 +256,7 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
               <figure style={{ margin: 0, width: 160 }}><img src={staffImageSrc(c.creativeSrc)} alt="Creative preview, mobile width" style={{ width: '100%', border: '1px solid var(--a-border)', borderRadius: 4 }} /><figcaption className={s.sub}>Mobile</figcaption></figure>
             </div>
           )}
+          </>}
           <Field label="Click-through URL" required className={ui.full} error={errors.href}>{(p) => <TextInput {...p} type="url" value={c.href} onChange={(e) => setC({ ...c, href: e.target.value })} />}</Field>
           <Field label="Starts (Asia/Dhaka)" required error={errors.start}>{(p) => <TextInput {...p} type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
           <Field label="Ends (Asia/Dhaka)" required error={errors.end}>{(p) => <TextInput {...p} type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>

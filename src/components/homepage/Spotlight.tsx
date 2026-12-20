@@ -1,7 +1,9 @@
+import { VideoAd } from '@/components/common/VideoAd';
+import { youtubeId } from '@/lib/videoAds';
 import { Advertisement } from '@/components/common/Advertisement';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
-import { getAds } from '@/lib/ads';
+import { getAds, getVideoAds } from '@/lib/ads';
 import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import type { Article } from '@/types/article';
@@ -9,7 +11,15 @@ import styles from './Spotlight.module.css';
 
 /** Two large stories, four smaller ones beneath and a 300px advertising column. */
 export async function Spotlight({ large, small, locale = 'en' }: { large: Article[]; small: Article[]; locale?: Locale }) {
-  const ads = await getAds();
+  const [ads, videos] = await Promise.all([getAds(), getVideoAds()]);
+  const video = (premium: boolean) => {
+    const c = premium ? videos.premium : videos.standard;
+    if (!c) return null;
+    return <VideoAd key={c.id} videoId={youtubeId(c.youtubeUrl)!} campaignId={c.id} premium={premium} locale={locale}
+      advertiser={(locale === 'bn' && c.advertiserBn) || c.advertiser} sponsored={c.sponsored}
+      cta={(locale === 'bn' ? c.ctaBn : c.cta) || ''} href={c.href} />;
+  };
+  const standard = video(false);
   return (
     <section className={styles.section} aria-labelledby="spotlight">
       <SectionHeading title={t(locale, 'spotlight')} href="/slow-reads" />
@@ -26,11 +36,13 @@ export async function Spotlight({ large, small, locale = 'en' }: { large: Articl
             ))}
           </div>
         </div>
-        <aside className={styles.side} aria-label={t(locale, 'advertisements')}>
+        <aside className={standard ? styles.videoSide : styles.side} aria-label={t(locale, 'advertisements')}>
+          {standard}
           <Advertisement ad={ads.spotlight1} />
           <Advertisement ad={ads.spotlight2} />
         </aside>
       </div>
+      {video(true)}
     </section>
   );
 }
