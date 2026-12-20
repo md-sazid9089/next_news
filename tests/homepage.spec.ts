@@ -153,8 +153,14 @@ test.describe('templates', () => {
 
   test('article navigation, back button and video preview', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /Exporters face a three-year test/ }).first().click();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Exporters face a three-year test');
+    // The preview newsroom can replace any of the seeded headlines.
+    const story = page.locator('main .headline a[href*="/news/"]:visible').first();
+    const headline = (await story.textContent())?.trim();
+    expect(headline).toBeTruthy();
+    const destination = await story.getAttribute('href');
+    await story.click();
+    await expect(page).toHaveURL(destination!);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(headline!);
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/next-multimedia');
