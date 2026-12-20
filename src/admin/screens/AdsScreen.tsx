@@ -1,9 +1,10 @@
 'use client';
 
-import { Pause, Pencil, Play, Plus, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Pause, Pencil, Play, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CampaignBadge, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, PageHeader, Select, Stat, Switch, Tabs, TextInput, ui, useToast } from '../components/ui';
-import { adminService } from '../data/service';
+import { adminService, staffImageSrc } from '../data/service';
+import { IMAGE_MIME } from '@/lib/imageSignature';
 import { useAsync } from '../hooks/useAsync';
 import type { AdPlacement, Campaign, CampaignStatus } from '../types';
 import { campaignStatus, formatDate, formatNumber, fromDhakaInput, toDhakaInput } from '../utils';
@@ -103,7 +104,7 @@ export function AdsScreen() {
                           <tr key={c.id} data-testid="campaign-row">
                             <td data-label="Campaign">
                               <div className={s.articleCell}>
-                                {c.creativeSrc ? <img src={c.creativeSrc} alt="" className={s.thumb} style={{ objectFit: 'contain', background: '#f3f4f6' }} /> : <span className={s.thumbEmpty} />}
+                                {c.creativeSrc ? <img src={staffImageSrc(c.creativeSrc)} alt="" className={s.thumb} style={{ objectFit: 'contain', background: '#f3f4f6' }} /> : <span className={s.thumbEmpty} />}
                                 <div><span className={s.headline}>{c.name}</span><div className={s.sub}>{c.advertiser}</div>{c.sponsored && <div className={s.chips}><Badge tone="violet" plain>Sponsored content</Badge></div>}</div>
                               </div>
                             </td>
@@ -170,6 +171,26 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  // Fixed for the life of the form, so retrying a save after a lost response updates the same campaign.
+  const [newId] = useState(() => `cmp-${crypto.randomUUID()}`);
+  const [options, setOptions] = useState(creatives);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const asset = await adminService.uploadMedia(file);
+      setOptions((o) => [asset.src, ...o.filter((x) => x !== asset.src)]);
+      setC((prev) => ({ ...prev, creativeSrc: asset.src }));
+      toast(`${file.name} uploaded.`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Upload failed.', 'error');
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
   const dirty = JSON.stringify(c) !== JSON.stringify(initial) || start !== toDhakaInput(initial.startsAt) || end !== toDhakaInput(initial.endsAt);
 
   const submit = async () => {
@@ -186,7 +207,7 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await adminService.saveCampaign({ ...c, startsAt: startsAt!, endsAt: endsAt! });
+      await adminService.saveCampaign({ ...c, id: c.id || newId, startsAt: startsAt!, endsAt: endsAt! });
       toast(`${c.name} saved.`);
       onSaved();
     } catch (err) {
@@ -199,13 +220,22 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
   const close = () => (dirty ? setConfirmClose(true) : onClose());
   return (
     <>
-      <Modal open title={initial.id ? `Edit ${initial.name}` : 'New campaign'} onClose={close} wide footer={<><Button onClick={close} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} busy={busy} disabled={!dirty}>Save campaign</Button></>}>
+      <Modal open title={initial.id ? `Edit ${initial.name}` : 'New campaign'} onClose={close} wide footer={<><Button onClick={close} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} busy={busy} disabled={!dirty || uploading}>Save campaign</Button></>}>
         <div className={ui.formGrid}>
           <Field label="Campaign name" required error={errors.name}>{(p) => <TextInput {...p} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} data-autofocus />}</Field>
           <Field label="Advertiser" required error={errors.advertiser}>{(p) => <TextInput {...p} value={c.advertiser} onChange={(e) => setC({ ...c, advertiser: e.target.value })} />}</Field>
           <Field label="Placement" required>{(p) => <Select {...p} value={c.placementId} onChange={(e) => setC({ ...c, placementId: e.target.value })}>{placements.map((pl) => <option key={pl.id} value={pl.id}>{pl.name} · {pl.size}</option>)}</Select>}</Field>
-          <Field label="Creative">{(p) => <Select {...p} value={c.creativeSrc} onChange={(e) => setC({ ...c, creativeSrc: e.target.value })}>{creatives.map((src) => <option key={src} value={src}>{src.split('/').pop()}</option>)}</Select>}</Field>
-          {c.creativeSrc && <div className={ui.full}><img src={c.creativeSrc} alt="Selected creative preview" style={{ maxHeight: 120, maxWidth: '100%', border: '1px solid var(--a-border)', borderRadius: 4 }} /></div>}
+          <Field label="Creative" hint="JPEG, PNG, GIF, WebP or AVIF. Animated GIF and WebP keep playing on the site.">{(p) => <Select {...p} value={c.creativeSrc} onChange={(e) => setC({ ...c, creativeSrc: e.target.value })}>{options.map((src) => <option key={src} value={src}>{src.startsWith('/img/') ? `Uploaded ${src.split('/')[2]!.slice(3, 11)}` : src.split('/').pop()}</option>)}</Select>}</Field>
+          <div style={{ alignSelf: 'end' }}>
+            <input ref={fileInput} type="file" accept={IMAGE_MIME.join(',')} hidden onChange={(e) => upload(e.target.files?.[0])} data-testid="creative-upload" />
+            <Button icon={<Upload size={15} aria-hidden />} busy={uploading} onClick={() => fileInput.current?.click()}>Upload creative</Button>
+          </div>
+          {c.creativeSrc && (
+            <div className={ui.full} style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+              <figure style={{ margin: 0, flex: '1 1 320px', minWidth: 0 }}><img src={staffImageSrc(c.creativeSrc)} alt="Creative preview, desktop width" style={{ maxHeight: 160, maxWidth: '100%', border: '1px solid var(--a-border)', borderRadius: 4 }} /><figcaption className={s.sub}>Desktop</figcaption></figure>
+              <figure style={{ margin: 0, width: 160 }}><img src={staffImageSrc(c.creativeSrc)} alt="Creative preview, mobile width" style={{ width: '100%', border: '1px solid var(--a-border)', borderRadius: 4 }} /><figcaption className={s.sub}>Mobile</figcaption></figure>
+            </div>
+          )}
           <Field label="Click-through URL" required className={ui.full} error={errors.href}>{(p) => <TextInput {...p} type="url" value={c.href} onChange={(e) => setC({ ...c, href: e.target.value })} />}</Field>
           <Field label="Starts (Asia/Dhaka)" required error={errors.start}>{(p) => <TextInput {...p} type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
           <Field label="Ends (Asia/Dhaka)" required error={errors.end}>{(p) => <TextInput {...p} type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>

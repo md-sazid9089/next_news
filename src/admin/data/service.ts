@@ -1,4 +1,5 @@
 import type { AdminArticle, ArticleStatus, Lang } from '../types';
+import { isImageMime, sniffImage } from '@/lib/imageSignature';
 import { primaryVersion, stripHtml } from '../utils';
 import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService } from './contract';
 
@@ -70,7 +71,7 @@ function directUpload(ticket: UploadTicket, file: File, onProgress?: (fraction: 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', ticket.uploadUrl);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new AdminServiceError('The media service refused that file. Use a JPEG, PNG, WebP or GIF image.', 'validation')));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new AdminServiceError('The media service refused that file. Use a JPEG, PNG, GIF, WebP or AVIF image.', 'validation')));
     xhr.onerror = () => reject(new AdminServiceError('The upload was interrupted. Check your connection and try again.', 'network'));
     xhr.send(form);
   });
@@ -96,15 +97,17 @@ export interface MediaUsage {
 }
 export const mediaUsage = () => call<MediaUsage | null>('mediaUsage', []);
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 const overrides: Pick<AdminContentService, 'uploadMedia'> = {
   uploadMedia: async (file) => {
     // Cloudinary when the server has it configured: signed direct upload, then the server verifies what arrived.
-    if (IMAGE_TYPES.includes(file.type)) {
-      const ticket = await call<UploadTicket | null>('mediaUploadTicket', []);
+    if (isImageMime(file.type)) {
+      if (sniffImage(new Uint8Array(await file.slice(0, 16).arrayBuffer())) !== file.type) {
+        throw new AdminServiceError('This file is not a valid image of the type its name suggests. Export it again as JPEG, PNG, GIF, WebP or AVIF.', 'validation');
+      }
+      const ticket = await call<UploadTicket | null>('mediaUploadTicket', [file.type, file.size]);
       if (ticket) {
-        if (file.size > ticket.maxBytes) throw new AdminServiceError('Images must be smaller than 10 MB.', 'validation');
+        if (file.size > ticket.maxBytes) throw new AdminServiceError(`Images must be ${Math.round(ticket.maxBytes / 1048576)} MB or smaller.`, 'validation');
         await directUpload(ticket, file, progressListener);
         return call('mediaUploadConfirm', [ticket.assetId, file.name]);
       }

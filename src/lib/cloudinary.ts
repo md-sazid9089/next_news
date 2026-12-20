@@ -11,9 +11,11 @@ import { createHash, randomUUID } from 'node:crypto';
  */
 
 export const CLOUD_ID = /^cl-[0-9a-f-]{36}$/;
-export const ALLOWED_FORMATS = ['jpg', 'png', 'webp', 'gif'] as const;
+export const ALLOWED_FORMATS = ['jpg', 'png', 'webp', 'gif', 'avif'] as const;
 /** Free plan's per-image limit is 10 MB; the master copy is normalised to 2400 px on its longest side at upload. */
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** Upload size cap: `TNN_MAX_IMAGE_MB` (1–10, default 10; Cloudinary's free plan stops at 10 MB per image). */
+export const MAX_IMAGE_BYTES = Math.round(Math.min(10, Math.max(1, Number(process.env.TNN_MAX_IMAGE_MB) || 10)) * 1024 * 1024);
+export const maxImageMessage = (bytes = MAX_IMAGE_BYTES) => `Images must be ${Math.round(bytes / 1048576)} MB or smaller.`;
 export const MAX_MASTER_PX = 2400;
 export const VARIANT_WIDTHS = [320, 480, 640, 768, 1200, 1600] as const;
 export type Variant = `w${(typeof VARIANT_WIDTHS)[number]}` | 'og';
@@ -84,7 +86,8 @@ export function variantTransformation(variant: Variant, edit?: ImageEdit): strin
   } else {
     // Explicit format: f_auto picks JPEG XL for Safari 17+, which Cloudinary rejects (401) on authenticated delivery.
     const master = edit?.format?.toLowerCase();
-    const format = master === 'gif' ? 'gif' : 'jpg';
+    // GIF and WebP keep their format so animations survive; everything else (PNG, AVIF, JPEG) is served as JPEG.
+    const format = master === 'gif' || master === 'webp' ? master : 'jpg';
     steps.push(`c_limit,w_${variant.slice(1)},q_auto,f_${format}`);
   }
   return steps.join('/');
@@ -147,8 +150,8 @@ export async function verifyUpload(cfg: CloudinaryConfig, assetId: string): Prom
   const r = (await response.json()) as { public_id: string; version: number; format: string; width: number; height: number; bytes: number; resource_type: string; type: string };
   if (r.public_id !== publicId || r.resource_type !== 'image' || r.type !== 'authenticated') return { error: 'The upload does not match.' };
   const problem =
-    !(ALLOWED_FORMATS as readonly string[]).includes(r.format) ? 'Upload a JPEG, PNG, WebP or GIF image.'
-    : r.bytes > MAX_IMAGE_BYTES ? 'Images must be smaller than 10 MB.'
+    !(ALLOWED_FORMATS as readonly string[]).includes(r.format) ? 'Upload a JPEG, PNG, GIF, WebP or AVIF image.'
+    : r.bytes > MAX_IMAGE_BYTES ? maxImageMessage()
     : r.width < 1 || r.height < 1 || r.width > MAX_MASTER_PX || r.height > MAX_MASTER_PX ? 'That image has unusual dimensions.'
     : null;
   if (problem) {

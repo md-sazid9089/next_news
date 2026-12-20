@@ -3,7 +3,7 @@ import { Advertisement } from '@/components/common/Advertisement';
 import { ArticleImage } from '@/components/common/ArticleImage';
 import { TextNewsCard } from '@/components/news/TextNewsCard';
 import { brand } from '@/config/brand';
-import { ads } from '@/data/advertisements';
+import { getAds } from '@/lib/ads';
 import { getAuthor } from '@/data/authors';
 import { getCategory } from '@/data/categories';
 import { localizeAuthor, localizeCategory } from '@/i18n/content';
@@ -134,7 +134,7 @@ export async function ArticlePage({ article, locale = 'en' }: { article: Article
 
         <aside className={styles.articleRight} aria-label={t(locale, 'relatedStories')}>
           <div className="desktop-only">
-            <Advertisement ad={ads.rail1} />
+            <Advertisement ad={(await getAds()).articleRail} />
           </div>
           <h2 className={styles.railTitle}>{t(locale, 'relatedStories')}</h2>
           {related.map((a) => (

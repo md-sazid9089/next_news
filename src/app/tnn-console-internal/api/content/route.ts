@@ -7,7 +7,8 @@ import { hasDatabase } from '@/cms/client';
 import { isMethod, isWrite, runNewsroom, uploadMedia, type NewsroomActor } from '@/cms/newsroom';
 import { clearContentCache } from '@/lib/content';
 import { allowed, requestPrincipal, type Principal } from '@/staff/principal';
-import { cloudinaryConfig, uploadTicket, usage } from '@/lib/cloudinary';
+import { MAX_IMAGE_BYTES, cloudinaryConfig, maxImageMessage, uploadTicket, usage } from '@/lib/cloudinary';
+import { isImageMime } from '@/lib/imageSignature';
 import { confirmCloudUpload } from '@/cms/cloudMedia';
 import { takeUploadSlot } from '@/cms/uploadLimits';
 
@@ -59,6 +60,11 @@ export async function POST(request: NextRequest) {
       const cfg = cloudinaryConfig();
       if (!cfg) return reply({ result: null });
       if (body.method === 'mediaUploadTicket') {
+        // The browser checked the file's leading bytes; the declared type and size are checked again here, and Cloudinary
+        // (signed allowed_formats) decodes the file itself, so SVG, scripts and executables never become media.
+        const [mime, size] = Array.isArray(body.args) ? body.args : [];
+        if (!isImageMime(mime)) return fail('Upload a JPEG, PNG, GIF, WebP or AVIF image. SVG and other files are not accepted.', 'validation');
+        if (typeof size !== 'number' || !(size > 0) || size > MAX_IMAGE_BYTES) return fail(maxImageMessage(), 'validation', 413);
         if (!(await takeUploadSlot(actor.userId ?? 'legacy'))) return fail('Too many uploads in a short time. Wait a few minutes.', 'validation', 429);
         return reply({ result: uploadTicket(cfg) });
       }
