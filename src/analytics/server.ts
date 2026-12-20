@@ -70,13 +70,17 @@ function cached<T>(entry: { at: number; value: Promise<T> } | null | undefined, 
   return value;
 }
 
+/** Deletes expired events at most once a day per instance; called from collection and the dashboard. */
+export function purgeExpired(): void {
+  if (Date.now() - purgedAt < 86_400_000) return;
+  purgedAt = Date.now();
+  purge(db, retentionDays(), Date.now()).catch(() => { purgedAt = 0; });
+}
+
 /** Dashboard figures, cached for five minutes per range so the console never polls the database. */
 export function analyticsReport(rangeDays: number): Promise<Report> {
   const days = [7, 30, 90].includes(rangeDays) ? rangeDays : 30;
-  if (Date.now() - purgedAt > 86_400_000) {
-    purgedAt = Date.now();
-    purge(db, retentionDays(), Date.now()).catch(() => { purgedAt = 0; });
-  }
+  purgeExpired();
   return cached(reports.get(days), () => report(db, days, Date.now()), (e) => (e ? reports.set(days, e) : reports.delete(days)));
 }
 
