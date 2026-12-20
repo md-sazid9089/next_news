@@ -226,7 +226,6 @@ test('homepage drafts stay private until the layout is published', async ({ page
     await api(page.request, 'deleteArticle', [id]).catch(() => undefined);
     await reader.close();
   }
-  await pub.goto('/').catch(() => undefined);
 });
 
 test('media uploads are stored, served and protected, and deleting one reaches every reader', async ({ page, browser }) => {
@@ -292,4 +291,13 @@ test('media uploads are stored, served and protected, and deleting one reaches e
     await reader.close();
   }
   expect((await page.request.get(asset.src)).status()).toBe(404);
+  // A newly published story can fill the homepage lead. As with reaches(), a fresh
+  // response can precede a stale one. Check both before handing off to reader tests.
+  await expect.poll(async () => {
+    for (let i = 0; i < 2; i++) {
+      const home = await page.request.get('/');
+      if (home.status() !== 200 || (await home.text()).includes(asset.src)) return false;
+    }
+    return true;
+  }, { timeout: 15_000, intervals: [500, 1_000] }).toBe(true);
 });
