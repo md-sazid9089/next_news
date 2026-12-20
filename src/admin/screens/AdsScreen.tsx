@@ -218,7 +218,7 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
   const close = () => (dirty ? setConfirmClose(true) : onClose());
   return (
     <>
-      <Modal open title={initial.id ? `Edit ${initial.name}` : 'New campaign'} onClose={close} wide footer={<><Button onClick={close} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} busy={busy} disabled={!dirty}>Save campaign</Button></>}>
+      <Modal open title={initial.id ? `Edit ${initial.name}` : 'New campaign'} onClose={close} wide footer={<><Button onClick={close} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} busy={busy} disabled={!dirty || uploading}>Save campaign</Button></>}>
         <div className={ui.formGrid}>
           <Field label="Campaign name" required error={errors.name}>{(p) => <TextInput {...p} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} data-autofocus />}</Field>
           <Field label="Advertiser" required error={errors.advertiser}>{(p) => <TextInput {...p} value={c.advertiser} onChange={(e) => setC({ ...c, advertiser: e.target.value })} />}</Field>
