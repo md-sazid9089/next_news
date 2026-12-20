@@ -124,7 +124,8 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
 
   // Unsaved changes are mirrored to this tab's sessionStorage (cleared when the tab closes), so a lapsed session or
   // reload never loses work; the editor offers to restore them on return. Keys are per account and cleared on sign-out.
-  const backupKey = `tnn-draft:${principal.userId}:${data.article.id || 'new'}`;
+  const newKey = `tnn-draft:${principal.userId}:new`;
+  const backupKey = isNew && !isSaved ? newKey : `tnn-draft:${principal.userId}:${data.article.id}`;
   const [restorable, setRestorable] = useState<AdminArticle | null>(() => {
     try {
       const kept = JSON.parse(window.sessionStorage.getItem(backupKey) ?? 'null') as { article: AdminArticle } | null;
@@ -183,6 +184,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     setSaved(result);
     setDraft(result);
     setIsSaved(true);
+    if (isNew) window.sessionStorage.removeItem(newKey);
     if (isNew) router.replace(href(`/articles/${result.id}`));
     return result;
   };
