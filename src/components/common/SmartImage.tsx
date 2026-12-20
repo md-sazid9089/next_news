@@ -8,7 +8,7 @@ const nearest = (w: number) => WIDTHS.find((x) => x >= w) ?? WIDTHS[WIDTHS.lengt
 
 /**
  * next/image with the right delivery for each source. Cloudinary images (`/img/<id>/<variant>`) get a srcset from the
- * fixed Cloudinary variants (f_auto, q_auto), so Vercel's optimiser never re-encodes them; database uploads skip the
+ * fixed Cloudinary variants (f_jpg, q_auto), so Vercel's optimiser never re-encodes them; database uploads skip the
  * optimiser (see `isUpload`); bundled images keep Next's default optimiser.
  */
 export function SmartImage({ alt, ...props }: ImageProps) {

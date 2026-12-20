@@ -18,7 +18,7 @@ export async function imageRedirect(rawId: string, rawVariant: string, allowed: 
   const { readMedia } = await import('@/cms/mediaRecords');
   const asset = await readMedia(rawId);
   if (!asset?.cloud || !(await allowed(asset))) return notFound();
-  const location = signedUrl(cfg, asset.cloud.publicId, asset.cloud.version, rawVariant as Variant, { width: asset.width, height: asset.height, crop: uncropped && audience === 'staff' ? undefined : asset.crop, focal: asset.focal });
+  const location = signedUrl(cfg, asset.cloud.publicId, asset.cloud.version, rawVariant as Variant, { width: asset.width, height: asset.height, crop: uncropped && audience === 'staff' ? undefined : asset.crop, focal: asset.focal, format: asset.format });
   return new Response(null, {
     status: 302,
     headers: {
