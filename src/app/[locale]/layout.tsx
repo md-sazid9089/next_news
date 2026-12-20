@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { brand } from '@/config/brand';
 import { Footer } from '@/components/layout/Footer';
+import { Tracker } from '@/components/analytics/Tracker';
 import { Header } from '@/components/layout/Header';
 import { TopAdvertisement } from '@/components/homepage/TopAdvertisement';
 import { locales, isLocale } from '@/i18n/config';
@@ -99,6 +100,7 @@ export default async function RootLayout({ children, params }: { children: React
         <Header stories={stories} locale={locale} />
         <BreakingBanner stories={content.breaking} locale={locale} />
         <main id="main">{children}</main>
+        <Tracker />
         <Footer locale={locale} contact={contact} />
       </body>
     </html>

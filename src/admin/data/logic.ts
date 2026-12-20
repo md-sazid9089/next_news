@@ -285,44 +285,24 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     return clone(next);
   }, { read: false }),
 
-  getAnalytics: (rangeDays) => latency(() => {
-    const now = Date.now();
-    const daily = Array.from({ length: rangeDays }, (_, i) => {
-      const d = new Date(now - (rangeDays - 1 - i) * 86_400_000).toISOString().slice(0, 10);
-      const weekday = new Date(d).getUTCDay();
-      const base = 42_000 + (hashString(d) % 18_000) - (weekday === 5 ? 9_000 : 0);
-      return { date: d, views: base, visitors: Math.round(base * (0.54 + (hashString(`${d}v`) % 8) / 100)) };
-    });
-    const pageViews = daily.reduce((s, d) => s + d.views, 0);
-    const uniqueVisitors = Math.round(daily.reduce((s, d) => s + d.visitors, 0) * 0.72);
-    const store = database().articles.filter((a) => a.versions.en?.status === 'published');
-    const popular = store
-      .map((a) => ({ articleId: a.id, headline: headlineOf(a, 'en'), category: a.category, views: Math.round((hashString(a.id) % 9_000 + 1_500) * rangeDays / 7), engagedSeconds: 35 + (hashString(`${a.id}e`) % 160) }))
-      .sort((a, b) => b.views - a.views)
-      .slice(0, 10);
-    const cats = database().categories;
-    const raw = cats.map((c) => ({ category: c.slug, name: c.name, views: Math.round(pageViews * ((hashString(c.slug) % 20) + 4) / 140) }));
-    const total = raw.reduce((s, r) => s + r.views, 0);
-    return {
-      rangeDays,
-      pageViews,
-      uniqueVisitors,
-      avgEngagedSeconds: 74 + (rangeDays % 11),
-      bounceRate: 0.41,
-      daily,
-      popular,
-      sections: raw.map((r) => ({ ...r, share: r.views / total })).sort((a, b) => b.views - a.views),
-      languages: { en: 0.63, bn: 0.37 },
-      devices: { mobile: 0.68, desktop: 0.26, tablet: 0.06 },
-      referrers: [
-        { source: 'Search', share: 0.38 },
-        { source: 'Direct', share: 0.24 },
-        { source: 'Facebook', share: 0.21 },
-        { source: 'X / Twitter', share: 0.06 },
-        { source: 'Other', share: 0.11 },
-      ],
-    };
-  }),
+  // Real figures come from first-party tracking (src/analytics); without a database there is nothing to report.
+  getAnalytics: (rangeDays) => latency(() => ({
+    rangeDays,
+    pageViews: 0,
+    uniqueVisitors: 0,
+    sessions: 0,
+    avgEngagedSeconds: 0,
+    bounceRate: 0,
+    daily: Array.from({ length: rangeDays }, (_, i) => ({ date: new Date(Date.now() + 6 * 3_600_000 - (rangeDays - 1 - i) * 86_400_000).toISOString().slice(0, 10), views: 0, visitors: 0 })),
+    popular: [],
+    sections: [],
+    languages: { en: 0, bn: 0 },
+    devices: { desktop: 0, mobile: 0, tablet: 0 },
+    referrers: [],
+    referrerHosts: [],
+    ads: [],
+    trackingSince: null,
+  })),
 
   getSettings: () => latency(() => clone(database().settings), { read: false }),
 

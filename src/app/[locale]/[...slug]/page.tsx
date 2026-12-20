@@ -7,6 +7,7 @@ import { StaticPageView } from '@/components/pages/StaticPageView';
 import { hasDatabase } from '@/cms/client';
 import { articles as bundled } from '@/data/articles';
 import { locales, isLocale } from '@/i18n/config';
+import { getCategory } from '@/data/categories';
 import { localizeCategory, localizeStaticPage } from '@/i18n/content';
 import { articleHref } from '@/lib/articles';
 import { getContent } from '@/lib/content';
@@ -39,7 +40,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
         description: route.article.summary,
         path,
         locale,
-        article: { image: route.article.image, publishedTime: route.article.publishedAt, languages: translated ? ['en', 'bn'] : [locale] },
+        article: {
+          image: route.article.image,
+          publishedTime: route.article.publishedAt,
+          modifiedTime: route.article.updatedAt,
+          section: (() => { const c = getCategory(route.article.category); return c && localizeCategory(c, locale).name; })(),
+          languages: translated ? ['en', 'bn'] : [locale],
+        },
       });
     }
     case 'category': {

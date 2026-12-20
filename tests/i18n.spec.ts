@@ -107,3 +107,53 @@ test.describe('English–Bangla language toggle', () => {
     expect(font).toMatch(/Bengali/i);
   });
 });
+
+test.describe('Social link previews', () => {
+  const crawler = { 'user-agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)' };
+
+  test('English and Bangla articles expose server-rendered share metadata with a reachable image', async ({ request }) => {
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    // The latest article may be published in only one language.
+    const paths = new Set([...sitemap.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]+\/news\/[^<]+)<\/loc>/g)].map((m) => m[1]!));
+    const article = [...paths].find((p) => !p.startsWith('/bn/') && paths.has('/bn' + p));
+    expect(article).toBeTruthy();
+    for (const path of [article!, `/bn${article}`]) {
+      const res = await request.get(path, { headers: crawler, maxRedirects: 0 });
+      expect(res.status()).toBe(200);
+      const html = await res.text();
+      const meta = (p: string) => html.match(new RegExp(`<meta (?:property|name)="${p}" content="([^"]*)"`))?.[1];
+      expect(meta('og:type')).toBe('article');
+      expect(meta('og:url')?.endsWith(path)).toBe(true);
+      expect(meta('og:title')).toContain('The Next News');
+      expect(meta('og:description')).toBeTruthy();
+      expect(meta('og:site_name')).toBe('The Next News');
+      expect(meta('og:locale')).toBe(path.startsWith('/bn/') ? 'bn_BD' : 'en_US');
+      expect(meta('article:published_time')).toBeTruthy();
+      expect(meta('twitter:card')).toBe('summary_large_image');
+      const image = meta('og:image')!;
+      expect(image).toMatch(/^https:\/\//);
+      const imagePath = new URL(image).pathname;
+      const type = meta('og:image:type');
+      // The Cloudinary OG transform forces JPEG. Bundled photos keep their original format.
+      if (imagePath.startsWith('/img/')) {
+        expect(imagePath).toMatch(/\/og$/);
+        expect(type).toBe('image/jpeg');
+      } else {
+        expect(type).toMatch(/^image\/(jpeg|png|webp|gif)$/);
+      }
+      const img = await request.get(imagePath, { headers: crawler });
+      expect(img.status()).toBe(200);
+      expect(img.headers()['content-type']?.split(';')[0]).toBe(type);
+    }
+  });
+
+  test('the homepage shares the branded fallback image with its canonical URL', async ({ request }) => {
+    for (const path of ['/', '/bn']) {
+      const html = await (await request.get(path, { headers: crawler })).text();
+      const url = html.match(/<meta property="og:url" content="([^"]*)"/)?.[1] ?? '';
+      expect(path === '/' ? /^https?:\/\/[^/]+\/?$/.test(url) : url.endsWith('/bn')).toBe(true);
+      expect(html).toContain('<meta property="og:image:width" content="1200"/>');
+      expect(html).toContain('<meta property="og:image:height" content="630"/>');
+    }
+  });
+});

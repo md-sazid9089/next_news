@@ -25,15 +25,16 @@ export function AnalyticsScreen() {
     <>
       <PageHeader eyebrow="Insights" title="Analytics" description="Audience and content performance across both editions." actions={<Tabs idPrefix="range" label="Date range" value={range} onChange={setRange} items={RANGES.map((r) => ({ id: r.id, label: r.label }))} />} />
       <div className={s.stack} id="range-panel" role="tabpanel" aria-labelledby={`range-tab-${range}`}>
-        <Notice tone="info">Sample figures, not real traffic. Connect an analytics provider to show real numbers.</Notice>
+        {d && <Notice tone="info">{d.trackingSince ? `Anonymous first-party statistics, recorded since ${formatDate(d.trackingSince)}. Days are Bangladesh time; bots, staff consoles and previews are excluded.` : 'No reader traffic has been recorded yet. Figures appear here as readers visit the site.'}</Notice>}
         {data.error ? <Card><ErrorState error={data.error} onRetry={data.reload} title="Analytics could not load" /></Card> : data.loading || !d ? <Card><LoadingRows rows={6} label="Loading analytics" /></Card> : d.pageViews === 0 ? (
           <Card><EmptyState title="No traffic recorded for this period" /></Card>
         ) : (
           <>
             <div className={s.statGrid} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <Stat label="Page views" value={formatCompact(d.pageViews)} meta={formatNumber(d.pageViews)} />
-              <Stat label="Unique visitors" value={formatCompact(d.uniqueVisitors)} meta={`${(d.pageViews / d.uniqueVisitors).toFixed(1)} views per visitor`} />
-              <Stat label="Avg. engaged time" value={duration(d.avgEngagedSeconds)} />
+              <Stat label="Unique visitors" value={formatCompact(d.uniqueVisitors)} meta={`${(d.pageViews / Math.max(1, d.uniqueVisitors)).toFixed(1)} views per visitor (estimated)`} />
+              <Stat label="Sessions" value={formatCompact(d.sessions)} meta={`${(d.pageViews / Math.max(1, d.sessions)).toFixed(1)} pages per session`} />
+              <Stat label="Avg. engaged time" value={duration(d.avgEngagedSeconds)} meta="Per session" />
               <Stat label="Bounce rate" value={`${Math.round(d.bounceRate * 100)}%`} />
             </div>
             <Card title="Daily traffic" subtitle={`${formatDate(d.daily[0]?.date)} – ${formatDate(d.daily.at(-1)?.date)}`} id="an-daily">
@@ -87,8 +88,34 @@ export function AnalyticsScreen() {
                     {d.referrers.map((r) => <span key={r.source} style={{ display: 'contents' }}><dt>{r.source}</dt><dd>{Math.round(r.share * 100)}%</dd></span>)}
                   </dl>
                 </Card>
+                {d.referrerHosts.length > 0 && (
+                  <Card title="Referring sites" id="an-referrers">
+                    <dl className={an.mix}>
+                      {d.referrerHosts.map((r) => <span key={r.host} style={{ display: 'contents' }}><dt>{r.host}</dt><dd>{formatNumber(r.views)}</dd></span>)}
+                    </dl>
+                  </Card>
+                )}
               </div>
             </div>
+            <Card title="Advertisements" flush id="an-ads">
+              {d.ads.length === 0 ? <EmptyState title="No ad impressions in this period" /> : (
+                <div className={ui.tableWrap}>
+                  <table className={`${ui.table} ${ui.stackTable}`}>
+                    <thead><tr><th scope="col">Campaign</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">CTR</th></tr></thead>
+                    <tbody>
+                      {d.ads.map((a) => (
+                        <tr key={a.campaignId}>
+                          <td data-label="Campaign">{a.name}</td>
+                          <td data-label="Impressions" className={s.nowrap}>{formatNumber(a.impressions)}</td>
+                          <td data-label="Clicks" className={s.nowrap}>{formatNumber(a.clicks)}</td>
+                          <td data-label="CTR" className={s.nowrap}>{(a.ctr * 100).toFixed(2)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
           </>
         )}
       </div>
