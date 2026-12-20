@@ -58,7 +58,7 @@ export interface ImageEdit {
   height: number;
   crop?: { x: number; y: number; w: number; h: number };
   focal?: { x: number; y: number };
-  /** Stored master format (e.g. `GIF`); GIF and PNG keep their format so animation and transparency survive. */
+  /** Stored master format (e.g. `GIF`); GIFs keep their format so animation survives. */
   format?: string;
 }
 
@@ -84,7 +84,7 @@ export function variantTransformation(variant: Variant, edit?: ImageEdit): strin
   } else {
     // Explicit format: f_auto picks JPEG XL for Safari 17+, which Cloudinary rejects (401) on authenticated delivery.
     const master = edit?.format?.toLowerCase();
-    const format = master === 'gif' || master === 'png' ? master : 'jpg';
+    const format = master === 'gif' ? 'gif' : 'jpg';
     steps.push(`c_limit,w_${variant.slice(1)},q_auto,f_${format}`);
   }
   return steps.join('/');

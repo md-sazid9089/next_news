@@ -41,7 +41,7 @@ describe('cloudinary', () => {
     assert.equal(url, `https://res.cloudinary.com/demo-cloud/image/authenticated/s--${expected}--/c_limit,w_640,q_auto,f_jpg/v42/tnn/preview/cl-x`);
     assert.equal(variantTransformation('og'), 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg');
     assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'GIF' }), 'c_limit,w_640,q_auto,f_gif');
-    assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'PNG' }), 'c_limit,w_640,q_auto,f_png');
+    assert.equal(variantTransformation('w640', { width: 800, height: 600, format: 'PNG' }), 'c_limit,w_640,q_auto,f_jpg');
     assert.equal(nearestWidth(500), 640);
     assert.equal(nearestWidth(3840), 1600);
   });
