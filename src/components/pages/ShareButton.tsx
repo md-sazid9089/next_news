@@ -4,10 +4,14 @@ import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 import styles from './pages.module.css';
 
-/** Shares the canonical URL (no tracking parameters) with the Web Share API, otherwise copies it to the clipboard. */
-export function ShareButton({ title, url, label = 'Share', copiedLabel = 'Link copied' }: { title: string; url: string; label?: string; copiedLabel?: string }) {
+/**
+ * Shares the article's canonical path on the current host (no tracking parameters or hash) with the Web Share API,
+ * otherwise copies it to the clipboard.
+ */
+export function ShareButton({ title, path, label = 'Share', copiedLabel = 'Link copied' }: { title: string; path: string; label?: string; copiedLabel?: string }) {
   const [copied, setCopied] = useState(false);
   const onClick = async () => {
+    const url = `${window.location.origin}${path}`;
     try {
       if (navigator.share) {
         await navigator.share({ title, url });

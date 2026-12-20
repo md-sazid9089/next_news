@@ -108,7 +108,7 @@ export async function ArticlePage({ article, locale = 'en' }: { article: Article
                 <Link href={categoryHref(article.category, article.subcategory)}>{sectionLabel(article)}</Link>
               </p>
             </div>
-            <ShareButton title={article.headline} url={`${brand.siteUrl}${canonicalPath}`} label={t(locale, 'share')} copiedLabel={t(locale, 'linkCopied')} />
+            <ShareButton title={article.headline} path={canonicalPath} label={t(locale, 'share')} copiedLabel={t(locale, 'linkCopied')} />
           </div>
 
           {article.type === 'video' ? (
