@@ -135,8 +135,10 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     }
   });
   useEffect(() => {
-    if (restorable) return;
-    if (!dirty) return window.sessionStorage.removeItem(backupKey);
+    if (!dirty) {
+      if (!restorable) window.sessionStorage.removeItem(backupKey);
+      return;
+    }
     try { window.sessionStorage.setItem(backupKey, JSON.stringify({ article: draft })); } catch { /* storage full or disabled */ }
   }, [backupKey, dirty, draft, restorable]);
   const discardBackup = () => { window.sessionStorage.removeItem(backupKey); setRestorable(null); };
