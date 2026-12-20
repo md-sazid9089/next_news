@@ -8,6 +8,7 @@ import { TopAdvertisement } from '@/components/homepage/TopAdvertisement';
 import { locales, isLocale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import { getContent } from '@/lib/content';
+import { getPublicContact } from '@/lib/siteSettings';
 import { ibmPlexSerif, inter, libreCaslonCondensed, notoSansBengali, notoSerifBengali, unifraktur } from '../fonts';
 import '@/styles/tokens.css';
 import { indexingEnabled } from '@/lib/indexing';
@@ -67,11 +68,13 @@ export default async function RootLayout({ children, params }: { children: React
   const { locale: rawLocale } = await params;
   if (!isLocale(rawLocale)) notFound();
   const locale = rawLocale;
-  const content = await getContent(locale);
+  const [content, contact] = await Promise.all([getContent(locale), getPublicContact()]);
+  const sameAs = [contact.facebook, contact.x].filter(Boolean);
+  const orgContact = { ...(sameAs.length ? { sameAs } : {}), ...(contact.email ? { email: contact.email } : {}) };
   const stories = content.home.mastheadStories;
   const logoUrl = `${brand.siteUrl}${brand.logo.icon512}`;
   const structuredData = [
-    { '@context': 'https://schema.org', '@type': 'Organization', name: brand.name, url: brand.siteUrl, logo: logoUrl },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: brand.name, url: brand.siteUrl, logo: logoUrl, ...orgContact },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: brand.name, url: brand.siteUrl, publisher: { '@type': 'Organization', name: brand.name, logo: logoUrl } },
   ];
   const fontClass = `${ibmPlexSerif.variable} ${inter.variable} ${libreCaslonCondensed.variable} ${unifraktur.variable} ${locale === 'bn' ? `${notoSansBengali.variable} ${notoSerifBengali.variable}` : ''}`;
@@ -84,7 +87,7 @@ export default async function RootLayout({ children, params }: { children: React
             __html: JSON.stringify({
               '@context': 'https://schema.org',
               '@graph': [
-                { '@type': 'NewsMediaOrganization', '@id': `${brand.siteUrl}/#organization`, name: brand.name, url: brand.siteUrl, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` } },
+                { '@type': 'NewsMediaOrganization', '@id': `${brand.siteUrl}/#organization`, name: brand.name, url: brand.siteUrl, logo: { '@type': 'ImageObject', url: `${brand.siteUrl}${brand.logo.icon512}` }, ...orgContact },
                 { '@type': 'WebSite', '@id': `${brand.siteUrl}/#website`, name: brand.name, url: brand.siteUrl, inLanguage: ['en', 'bn'], publisher: { '@id': `${brand.siteUrl}/#organization` } },
               ],
             }).replace(/</g, '\\u003c'),
@@ -96,7 +99,7 @@ export default async function RootLayout({ children, params }: { children: React
         <Header stories={stories} locale={locale} />
         <BreakingBanner stories={content.breaking} locale={locale} />
         <main id="main">{children}</main>
-        <Footer locale={locale} />
+        <Footer locale={locale} contact={contact} />
       </body>
     </html>
   );

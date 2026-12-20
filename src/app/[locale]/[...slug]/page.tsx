@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ArticlePage } from '@/components/pages/ArticlePage';
 import { CategoryPage } from '@/components/pages/CategoryPage';
+import { getPublicContact } from '@/lib/siteSettings';
 import { StaticPageView } from '@/components/pages/StaticPageView';
 import { hasDatabase } from '@/cms/client';
 import { articles as bundled } from '@/data/articles';
@@ -65,7 +66,7 @@ export default async function CatchAllPage({ params }: { params: Promise<{ local
     case 'category':
       return <CategoryPage category={localizeCategory(route.category, locale)} subcategory={route.subcategory} locale={locale} />;
     case 'static':
-      return <StaticPageView page={localizeStaticPage(route.page, locale)} locale={locale} />;
+      return <StaticPageView page={localizeStaticPage(route.page, locale)} locale={locale} contact={route.page.slug === 'contact-us' ? await getPublicContact() : undefined} />;
     default: {
       // The Bangla site never shows English text in place of a missing translation; it says so and links to the English story.
       if (locale === 'bn') {
