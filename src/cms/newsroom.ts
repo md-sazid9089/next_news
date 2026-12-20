@@ -8,6 +8,8 @@ import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
 import { findRows, loadDatabase, persist, snapshot, writeRow } from './store';
 import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
+import { analyticsReport, campaignTotals, toSummary } from '@/analytics/server';
+import { hasDatabase } from './client';
 import { isEmail, isFacebookUrl, isXUrl, withContactDefaults } from '@/config/contact';
 
 type Method = Exclude<keyof AdminContentService, 'uploadMedia'>;
@@ -233,6 +235,11 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
     db.articles = db.articles.filter((a) => actor.userId !== null && ownsArticle(actor.userId, a));
   }
   const service = createAdminService(db);
+  if (method === 'getAnalytics' && hasDatabase()) return toSummary(await analyticsReport(Number(input[0])), db);
+  if (method === 'listCampaigns' && hasDatabase()) {
+    const totals = await campaignTotals().catch(() => new Map<string, { impressions: number; clicks: number }>());
+    return db.campaigns.map((c) => ({ ...c, impressions: totals.get(c.id)?.impressions ?? 0, clicks: totals.get(c.id)?.clicks ?? 0 }));
+  }
   if (method === 'saveArticle') {
     const incoming = input[0] as AdminArticle;
     const stored = db.articles.find((a) => a.id === incoming.id);
