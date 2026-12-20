@@ -249,6 +249,9 @@ export interface AnalyticsSummary {
   rangeDays: number;
   pageViews: number;
   uniqueVisitors: number;
+  /** Visits: page views from one browser with no gap over 30 minutes. */
+  sessions: number;
+  /** Total engaged (visible, active) time divided by sessions. */
   avgEngagedSeconds: number;
   bounceRate: number;
   daily: { date: string; views: number; visitors: number }[];
@@ -256,5 +259,10 @@ export interface AnalyticsSummary {
   sections: { category: string; name: string; views: number; share: number }[];
   languages: Record<Lang, number>;
   devices: { desktop: number; mobile: number; tablet: number };
+  /** Share of sessions by how the first page was reached. */
   referrers: { source: string; share: number }[];
+  referrerHosts: { host: string; views: number }[];
+  ads: { campaignId: string; name: string; impressions: number; clicks: number; ctr: number }[];
+  /** First Bangladesh day with any recorded traffic; null before tracking has recorded anything. */
+  trackingSince: string | null;
 }
