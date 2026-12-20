@@ -136,6 +136,7 @@ function SignOutButton() {
     try {
       await fetch(href('/api/auth/logout'), { method: 'POST', credentials: 'same-origin' });
     } finally {
+      Object.keys(window.sessionStorage).filter((k) => k.startsWith('tnn-draft:')).forEach((k) => window.sessionStorage.removeItem(k));
       window.location.replace(`${href()}?reason=signed-out`);
     }
   };

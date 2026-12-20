@@ -89,7 +89,7 @@ export function EditorScreen({ id, initialLang = 'en' }: { id?: string; initialL
 }
 
 function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean; initialLang: Lang }) {
-  const { href, navigate, can } = useAdmin();
+  const { href, navigate, can, principal } = useAdmin();
   const mayPublish = can('article.publish');
   const router = useRouter();
   const toast = useToast();
@@ -123,8 +123,8 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
   useUnsavedChanges('article-editor', dirty);
 
   // Unsaved changes are mirrored to this tab's sessionStorage (cleared when the tab closes), so a lapsed session or
-  // reload never loses work; the editor offers to restore them on return.
-  const backupKey = `tnn-draft:${data.article.id || 'new'}`;
+  // reload never loses work; the editor offers to restore them on return. Keys are per account and cleared on sign-out.
+  const backupKey = `tnn-draft:${principal.userId}:${data.article.id || 'new'}`;
   const [restorable, setRestorable] = useState<AdminArticle | null>(() => {
     try {
       const kept = JSON.parse(window.sessionStorage.getItem(backupKey) ?? 'null') as { article: AdminArticle } | null;
