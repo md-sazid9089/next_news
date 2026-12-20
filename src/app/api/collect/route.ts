@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, VISITOR_COOKIE, identify, ingest, isBot } from '@/analytics/core';
 import { analyticsEnabled, analyticsKey, db, pageInfo, purgeExpired, trustedIp } from '@/analytics/server';
 import { brand } from '@/config/brand';
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   });
   try {
     await ingest(db, { body, identity, ua, ownHost: host ?? new URL(brand.siteUrl).host, now, page: pageInfo });
-    purgeExpired();
+    after(purgeExpired);
   } catch (error) {
     console.error('[analytics] ingest failed:', error instanceof Error ? error.message : error);
   }
