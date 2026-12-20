@@ -10,18 +10,24 @@ import { PhotoGallery } from '@/components/homepage/PhotoGallery';
 import { PromotionalBanner } from '@/components/homepage/PromotionalBanner';
 import { RegionalNewsSearch } from '@/components/homepage/RegionalNewsSearch';
 import { Spotlight } from '@/components/homepage/Spotlight';
+import { brand } from '@/config/brand';
 import { galleries } from '@/data/galleries';
 import { localizeGallery } from '@/i18n/content';
 import { isLocale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import { getContent } from '@/lib/content';
+import { pageMetadata } from '@/lib/seo';
 import styles from './page.module.css';
 
 export const revalidate = 60;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
-  const { locale } = await params;
-  return { alternates: { canonical: locale === 'bn' ? '/bn' : '/', languages: { en: '/', bn: '/bn' } } };
+  const { locale: rawLocale } = await params;
+  const locale = isLocale(rawLocale) ? rawLocale : 'en';
+  // The layout's default title stays; only the share and canonical metadata are page-specific.
+  const meta = pageMetadata({ title: brand.name, description: t(locale, 'footerNotice'), path: '/', locale });
+  delete meta.title;
+  return meta;
 }
 
 /** Sections that share one row on the page. */
