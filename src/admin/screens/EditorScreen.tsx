@@ -137,10 +137,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
   useEffect(() => {
     if (restorable) return;
     if (!dirty) return window.sessionStorage.removeItem(backupKey);
-    const t = setTimeout(() => {
-      try { window.sessionStorage.setItem(backupKey, JSON.stringify({ article: draft })); } catch { /* storage full or disabled */ }
-    }, 1_000);
-    return () => clearTimeout(t);
+    try { window.sessionStorage.setItem(backupKey, JSON.stringify({ article: draft })); } catch { /* storage full or disabled */ }
   }, [backupKey, dirty, draft, restorable]);
   const discardBackup = () => { window.sessionStorage.removeItem(backupKey); setRestorable(null); };
 
