@@ -76,7 +76,7 @@ export function Tracker() {
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         const campaign = entry.target.getAttribute('data-campaign');
-        if (!entry.isIntersecting || !campaign || seen.has(campaign)) continue;
+        if (entry.intersectionRatio < 0.5 || !campaign || seen.has(campaign)) continue;
         seen.add(campaign);
         queue.push({ t: 'imp', id: crypto.randomUUID(), c: campaign });
       }
