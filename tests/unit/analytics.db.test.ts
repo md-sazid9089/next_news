@@ -53,10 +53,10 @@ describe('analytics against PostgreSQL', { skip: !url || !pgDir ? 'set ANALYTICS
     assert.equal((await ingest(db, { body: first.body, identity: first.id, ua: CHROME, ownHost: 'www.nextnews.online', now, page })).views, 0);
     const second = await a('/politics/news/story-1', now + 60_000, '', [{ t: 'imp', id: randomUUID(), c: 'cmp-a' }, { t: 'clk', id: randomUUID(), c: 'cmp-a' }]);
     await ingest(db, { body: { e: [{ t: 'eng', id: second.pv.id, ms: 40_000 }] }, identity: second.id, ua: CHROME, ownHost: 'www.nextnews.online', now, page });
-    // Someone else cannot inflate another visitor's engaged time.
+    // Engagement for an unknown view ID changes nothing.
     const other = browser(IPHONE, '198.51.100.2');
     const o = await other('/bn', now + 120_000, 'https://m.facebook.com/', [{ t: 'imp', id: randomUUID(), c: 'cmp-a' }]);
-    assert.equal((await ingest(db, { body: { e: [{ t: 'eng', id: second.pv.id, ms: 1_000_000 }] }, identity: o.id, ua: IPHONE, ownHost: 'www.nextnews.online', now, page })).engaged, 0);
+    assert.equal((await ingest(db, { body: { e: [{ t: 'eng', id: randomUUID(), ms: 1_000_000 }] }, identity: o.id, ua: IPHONE, ownHost: 'www.nextnews.online', now, page })).engaged, 0);
     // Visitor A returns after 2 idle hours: same visitor, new session. Then 10 days ago, a visit outside the 7-day range.
     await a('/bn/politics/news/story-1', now + 2 * 3_600_000);
     await browser(CHROME, '192.0.2.3')('/politics', now - 10 * 86_400_000);

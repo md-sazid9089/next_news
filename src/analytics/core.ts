@@ -184,12 +184,13 @@ export async function ingest(db: Queryable, input: IngestInput): Promise<{ views
 
   let engagedCount = 0;
   if (engaged.length) {
-    // Only the visitor who recorded a view can extend it, and only within two days of it.
+    // A view's random ID is known only to the tab that recorded it (the visitor hash may change when cookies are
+    // blocked), so the ID authorises the update; only views from the last two days can be extended.
     const res = await db.query<{ id: string }>(
       `UPDATE analytics.pageviews p SET engaged_ms = GREATEST(p.engaged_ms, v.ms)
        FROM unnest($1::uuid[], $2::int[]) AS v(id, ms)
-       WHERE p.id = v.id AND p.visitor = decode($3, 'hex') AND p.day >= $4::date - 1 RETURNING p.id`,
-      [engaged.map((e) => e.id), engaged.map((e) => e.ms), visitor, day],
+       WHERE p.id = v.id AND p.day >= $3::date - 1 RETURNING p.id`,
+      [engaged.map((e) => e.id), engaged.map((e) => e.ms), day],
     );
     engagedCount = res.rows.length;
   }
