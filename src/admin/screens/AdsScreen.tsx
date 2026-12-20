@@ -205,7 +205,7 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await adminService.saveCampaign({ ...c, startsAt: startsAt!, endsAt: endsAt! });
+      await adminService.saveCampaign({ ...c, id: c.id || `cmp-${crypto.randomUUID()}`, startsAt: startsAt!, endsAt: endsAt! });
       toast(`${c.name} saved.`);
       onSaved();
     } catch (err) {
