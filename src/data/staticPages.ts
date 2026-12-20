@@ -17,7 +17,7 @@ export const staticPages: StaticPage[] = [
   { slug: "e-paper", title: "E-paper", placeholder: true, paragraphs: ["The Next News e-paper is coming soon."] },
   { slug: "bangla", title: "বাংলা সংস্করণ", paragraphs: ["The entire site is available in Bangla. Use the বাংলা/English button in the navigation bar to switch languages."] },
   { slug: "account", title: "Account", placeholder: true, paragraphs: ["Reader accounts and subscriptions are coming soon."] },
-  { slug: "privacy-policy", title: "Privacy Policy", paragraphs: ["The Next News uses a cookie to remember your preferred language. Reader accounts, comments and subscriptions are not currently offered, so we do not ask readers for personal data."] },
+  { slug: "privacy-policy", title: "Privacy Policy", paragraphs: ["The Next News uses a cookie to remember your preferred language. Reader accounts, comments and subscriptions are not currently offered, so we do not ask readers for personal data.", "To understand which stories readers find useful, we count page visits with our own anonymous statistics. Two first-party cookies hold random identifiers (one for up to 13 months, one for 30 minutes of inactivity); they are not shared with anyone or used for advertising profiles. We do not store IP addresses. If your browser sends Global Privacy Control or Do Not Track, these cookies are not set. Statistics are kept for a limited period and then deleted."] },
 ];
 
 export function getStaticPage(slug: string): StaticPage | undefined {
