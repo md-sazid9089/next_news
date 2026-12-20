@@ -7,24 +7,34 @@ function localizedPath(path: string, locale: Locale): string {
   return path === '/' ? '/bn' : `/bn${path}`;
 }
 
-/** A Cloudinary image's explicit 1200x630 JPEG variant, which Facebook's crawler handles reliably. */
-function shareImage(src?: string): string | undefined {
+const IMAGE_TYPE: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+
+/**
+ * The social preview image. Cloudinary uploads use their explicit 1200x630 JPEG variant (the original photo, cropped
+ * around its focal point); bundled photos are shared as-is with their real type, since their size is not known here.
+ */
+function shareImage(src: string | undefined, alt: string) {
   if (!src) return undefined;
-  return src.startsWith('/img/') ? src.replace(/\/[a-z0-9]+$/, '/og') : src;
+  if (src.startsWith('/img/')) return { url: src.replace(/\/[a-z0-9]+$/, '/og'), width: 1200, height: 630, type: 'image/jpeg', alt };
+  const type = IMAGE_TYPE[src.split('?')[0]!.split('.').pop()!.toLowerCase()];
+  return { url: src, alt, ...(type ? { type } : {}) };
 }
 
 export interface ArticleMeta {
   image?: { src: string; alt: string };
   publishedTime?: string;
+  modifiedTime?: string;
+  section?: string;
   /** Languages this article is actually published in; hreflang only lists those. */
   languages?: Locale[];
 }
 
 export function pageMetadata({ title, description = brand.description, path, locale = 'en', article }: { title: string; description?: string; path: string; locale?: Locale; article?: ArticleMeta }): Metadata {
-  const ogTitle = `${title} | ${brand.name}`;
+  const ogTitle = path === '/' ? brand.name : `${title} | ${brand.name}`;
   const canonical = localizedPath(path, locale);
-  const image = shareImage(article?.image?.src);
-  const images = image ? [{ url: image, width: 1200, height: 630, alt: article?.image?.alt || title }] : [{ url: brand.logo.ogImage, width: 1200, height: 630, alt: `${brand.name} — ${brand.tagline}` }];
+  const image = shareImage(article?.image?.src, article?.image?.alt || title);
+  const first = image ?? { url: brand.logo.ogImage, width: 1200, height: 630, type: 'image/png', alt: `${brand.name} — ${brand.tagline}` };
+  const images = [first];
   const languages = article?.languages ?? (['en', 'bn'] as Locale[]);
   return {
     title,
@@ -34,7 +44,9 @@ export function pageMetadata({ title, description = brand.description, path, loc
       languages: Object.fromEntries(languages.map((l) => [l, localizedPath(path, l)])),
     },
     openGraph: {
-      ...(article ? { type: 'article' as const, publishedTime: article.publishedTime } : { type: 'website' as const }),
+      ...(article
+        ? { type: 'article' as const, publishedTime: article.publishedTime, modifiedTime: article.modifiedTime ?? article.publishedTime, section: article.section }
+        : { type: 'website' as const }),
       siteName: brand.name,
       title: ogTitle,
       description,
@@ -46,7 +58,7 @@ export function pageMetadata({ title, description = brand.description, path, loc
       card: 'summary_large_image',
       title: ogTitle,
       description,
-      images: [images[0]!.url],
+      images: [{ url: first.url, alt: first.alt }],
     },
   };
 }
