@@ -172,6 +172,8 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // Fixed for the life of the form, so retrying a save after a lost response updates the same campaign.
+  const [newId] = useState(() => `cmp-${crypto.randomUUID()}`);
   const [options, setOptions] = useState(creatives);
   const fileInput = useRef<HTMLInputElement>(null);
   const upload = async (file: File | undefined) => {
@@ -205,7 +207,7 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await adminService.saveCampaign({ ...c, id: c.id || `cmp-${crypto.randomUUID()}`, startsAt: startsAt!, endsAt: endsAt! });
+      await adminService.saveCampaign({ ...c, id: c.id || newId, startsAt: startsAt!, endsAt: endsAt! });
       toast(`${c.name} saved.`);
       onSaved();
     } catch (err) {
