@@ -113,7 +113,9 @@ test.describe('Social link previews', () => {
 
   test('English and Bangla articles expose server-rendered share metadata with a reachable image', async ({ request }) => {
     const sitemap = await (await request.get('/sitemap.xml')).text();
-    const article = [...sitemap.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]+\/news\/[^<]+)<\/loc>/g)].map((m) => m[1]!).find((p) => !p.startsWith('/bn/'));
+    // The latest article may be published in only one language.
+    const paths = new Set([...sitemap.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]+\/news\/[^<]+)<\/loc>/g)].map((m) => m[1]!));
+    const article = [...paths].find((p) => !p.startsWith('/bn/') && paths.has('/bn' + p));
     expect(article).toBeTruthy();
     for (const path of [article!, `/bn${article}`]) {
       const res = await request.get(path, { headers: crawler, maxRedirects: 0 });
@@ -130,10 +132,18 @@ test.describe('Social link previews', () => {
       expect(meta('twitter:card')).toBe('summary_large_image');
       const image = meta('og:image')!;
       expect(image).toMatch(/^https:\/\//);
-      expect(meta('og:image:type')).toMatch(/^image\/(jpeg|png)$/);
-      const img = await request.get(new URL(image).pathname, { headers: crawler });
+      const imagePath = new URL(image).pathname;
+      const type = meta('og:image:type');
+      // The Cloudinary OG transform forces JPEG. Bundled photos keep their original format.
+      if (imagePath.startsWith('/img/')) {
+        expect(imagePath).toMatch(/\/og$/);
+        expect(type).toBe('image/jpeg');
+      } else {
+        expect(type).toMatch(/^image\/(jpeg|png|webp|gif)$/);
+      }
+      const img = await request.get(imagePath, { headers: crawler });
       expect(img.status()).toBe(200);
-      expect(img.headers()['content-type']).toMatch(/^image\/(jpeg|png)/);
+      expect(img.headers()['content-type']?.split(';')[0]).toBe(type);
     }
   });
 
