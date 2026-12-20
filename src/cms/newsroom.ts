@@ -10,6 +10,7 @@ import { findRows, loadDatabase, persist, snapshot, writeRow } from './store';
 import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
 import { analyticsReport, campaignTotals, toSummary } from '@/analytics/server';
 import { hasDatabase } from './client';
+import { isEmail, isFacebookUrl, isXUrl, withContactDefaults } from '@/config/contact';
 
 type Method = Exclude<keyof AdminContentService, 'uploadMedia'>;
 type ServiceMethod = Exclude<Method, 'listRevisions' | 'listNotifications'>;
@@ -136,6 +137,9 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
       const s = first as SiteSettings;
       if (!isObject(s) || !str(s.siteName, 200) || !str(s.canonicalBase, 300) || !isObject(s.seo)) throw invalid('settings');
       if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(s.canonicalBase)) throw new AdminServiceError('Canonical base URL must be an https:// origin.', 'validation');
+      if (!str(s.facebookUrl, 300) || (s.facebookUrl && !isFacebookUrl(s.facebookUrl))) throw new AdminServiceError('Use a full https://www.facebook.com/… page link, or leave it empty.', 'validation');
+      if (!optStr(s.xUrl, 300) || (s.xUrl && !isXUrl(s.xUrl))) throw new AdminServiceError('Use a full https://x.com/… profile link, or leave it empty.', 'validation');
+      if (!optStr(s.contactEmail, 254) || (s.contactEmail && !isEmail(s.contactEmail))) throw new AdminServiceError('Enter a valid public contact email, or leave it empty.', 'validation');
       return [s];
     }
     case 'setBreaking':
@@ -248,6 +252,7 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   if (method === 'updateMedia') input = [lockMediaFields(db, input[0] as MediaAsset)];
   if (method === 'deleteMedia') assertUnused(db, String(input[0]));
   const result = await (service[method] as (...a: unknown[]) => Promise<unknown>)(...input);
+  if (method === 'getSettings' && result) return withContactDefaults(result as SiteSettings);
   if (method === 'getDashboard' && restricted && result && typeof result === 'object') {
     return { ...(result as Record<string, unknown>), activity: [] };
   }

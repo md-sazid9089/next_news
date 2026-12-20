@@ -219,6 +219,10 @@ export interface SiteSettings {
   defaultOgImage: string;
   twitterHandle: string;
   facebookUrl: string;
+  /** Public X profile; empty hides it. Older settings without it use the brand default. */
+  xUrl?: string;
+  /** Public contact address shown to readers (never used for sign-in or recovery). */
+  contactEmail?: string;
   timezone: string;
   defaultLanguage: Lang;
   articlesPerPage: number;
