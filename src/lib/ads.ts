@@ -1,3 +1,4 @@
+import { selectVideo } from './videoAds';
 /**
  * Public ad slots (server only). Each placement's slots show the newest live campaign whose creative was uploaded
  * through the newsroom (Cloudinary `/img/` path); otherwise the bundled house creative stays. A new placement (for
@@ -60,3 +61,12 @@ export const getCampaigns = cache(async (): Promise<Campaign[]> => {
 });
 
 export const getAds = cache(async (): Promise<AdSlots> => fillSlots(await getCampaigns(), Date.now()));
+
+export const getVideoAds = cache(async () => {
+  const campaigns = await getCampaigns();
+  const now = Date.now();
+  return {
+    standard: selectVideo(campaigns, 'spotlight-video', now),
+    premium: selectVideo(campaigns, 'after-spotlight-video', now),
+  };
+});

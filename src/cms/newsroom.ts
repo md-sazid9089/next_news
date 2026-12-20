@@ -1,3 +1,4 @@
+import { isVideo, validDestination, youtubeId } from '@/lib/videoAds';
 import { randomUUID } from 'node:crypto';
 import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService, type ArticleRevision, type NewsroomNotification } from '@/admin/data/contract';
 import { createAdminService } from '@/admin/data/logic';
@@ -122,6 +123,14 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
     case 'saveCampaign': {
       const c = first as Campaign;
       if (!isObject(c) || !str(c.id, 80) || !ID.test(c.id) || !str(c.name, 200) || !str(c.advertiser, 200) || !str(c.placementId, 80) || !isDate(c.startsAt) || !isDate(c.endsAt)) throw invalid('campaign');
+      if (isVideo(c.placementId)) {
+        const video = youtubeId(c.youtubeUrl);
+        if (!video || !str(c.href) || !validDestination(c.href) || typeof c.paused !== 'boolean' || typeof c.sponsored !== 'boolean' ||
+            ![c.cta, c.ctaBn].every((v) => v === undefined || str(v, 48)) || (c.advertiserBn !== undefined && !str(c.advertiserBn, 200))) {
+          throw new AdminServiceError('Check the YouTube link, advertiser and call to action.', 'validation');
+        }
+        return [{ ...c, creativeSrc: '', youtubeUrl: 'https://www.youtube.com/watch?v=' + video }];
+      }
       if (!str(c.creativeSrc) || !LOCAL_SRC.test(c.creativeSrc) || !str(c.href) || !LINK.test(c.href)) throw new AdminServiceError('Use a site path or an https:// link.', 'validation');
       return [c];
     }
@@ -237,8 +246,8 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   const service = createAdminService(db);
   if (method === 'getAnalytics' && hasDatabase()) return toSummary(await analyticsReport(Number(input[0])), db);
   if (method === 'listCampaigns' && hasDatabase()) {
-    const totals = await campaignTotals().catch(() => new Map<string, { impressions: number; clicks: number }>());
-    return db.campaigns.map((c) => ({ ...c, impressions: totals.get(c.id)?.impressions ?? 0, clicks: totals.get(c.id)?.clicks ?? 0 }));
+    const totals = await campaignTotals().catch(() => new Map<string, Pick<Campaign, 'impressions' | 'clicks'>>());
+    return db.campaigns.map((c) => ({ ...c, impressions: 0, clicks: 0, plays: 0, pauses: 0, completions: 0, videoErrors: 0, ...totals.get(c.id) }));
   }
   if (method === 'saveArticle') {
     const incoming = input[0] as AdminArticle;

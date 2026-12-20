@@ -115,7 +115,7 @@ export interface PageInfo { lang: 'en' | 'bn'; articleId: string | null; categor
 
 interface PageView { id: string; path: string; n: number; ref: string }
 interface Engagement { id: string; ms: number }
-interface AdEvent { id: string; campaign: string; kind: 'imp' | 'clk' }
+interface AdEvent { id: string; campaign: string; kind: 'imp' | 'clk' | 'play' | 'pause' | 'complete' | 'video_error' }
 
 /** Validates a client batch; anything malformed is dropped rather than trusted. */
 export function parseEvents(body: unknown): { views: PageView[]; engaged: Engagement[]; ads: AdEvent[] } {
@@ -133,7 +133,7 @@ export function parseEvents(body: unknown): { views: PageView[]; engaged: Engage
       out.views.push({ id: e.id, path: e.p, n: e.n as number, ref: typeof e.r === 'string' ? e.r.slice(0, 500) : '' });
     } else if (e.t === 'eng' && typeof e.ms === 'number' && Number.isFinite(e.ms) && e.ms > 0) {
       out.engaged.push({ id: e.id, ms: Math.min(Math.round(e.ms), MAX_ENGAGED_MS) });
-    } else if ((e.t === 'imp' || e.t === 'clk') && typeof e.c === 'string' && CAMPAIGN.test(e.c)) {
+    } else if ((e.t === 'imp' || e.t === 'clk' || e.t === 'play' || e.t === 'pause' || e.t === 'complete' || e.t === 'video_error') && typeof e.c === 'string' && CAMPAIGN.test(e.c)) {
       out.ads.push({ id: e.id, campaign: e.c, kind: e.t });
     }
   }
@@ -246,7 +246,7 @@ export async function report(db: Queryable, rangeDays: number, now: number): Pro
     db.query(`SELECT ref_source AS k, count(*) AS views ${r} AND entry GROUP BY ref_source ORDER BY views DESC`, [from]),
     db.query(`SELECT ref_host AS k, count(*) AS views ${r} AND entry AND ref_host IS NOT NULL GROUP BY ref_host ORDER BY views DESC LIMIT 10`, [from]),
     db.query(`SELECT campaign_id, count(*) FILTER (WHERE kind = 'imp') AS imp, count(*) FILTER (WHERE kind = 'clk') AS clk
-              FROM analytics.ad_events WHERE day >= $1::date GROUP BY campaign_id`, [from]),
+              FROM analytics.ad_events WHERE day >= $1::date AND kind IN ('imp', 'clk') GROUP BY campaign_id`, [from]),
     db.query(`SELECT min(day)::text AS day FROM analytics.pageviews`),
   ]);
   type Row = Record<string, unknown>;
@@ -286,10 +286,16 @@ export async function purge(db: Queryable, retentionDays: number, now: number): 
   await db.query(`DELETE FROM analytics.ad_events WHERE day < $1::date`, [cutoff]);
 }
 
-/** Impressions and clicks per campaign over the whole retention window (for the Advertisements list). */
-export async function adTotals(db: Queryable): Promise<Map<string, { impressions: number; clicks: number }>> {
-  const { rows } = await db.query<{ campaign_id: string; imp: string; clk: string }>(
-    `SELECT campaign_id, count(*) FILTER (WHERE kind = 'imp') AS imp, count(*) FILTER (WHERE kind = 'clk') AS clk FROM analytics.ad_events GROUP BY campaign_id`,
+/** Campaign totals over the retention window, including player state transitions. */
+export async function adTotals(db: Queryable) {
+  const { rows } = await db.query<{ campaign_id: string; imp: string; clk: string; plays: string; pauses: string; completions: string; errors: string }>(
+    `SELECT campaign_id, count(*) FILTER (WHERE kind = 'imp') AS imp, count(*) FILTER (WHERE kind = 'clk') AS clk,
+       count(*) FILTER (WHERE kind = 'play') AS plays, count(*) FILTER (WHERE kind = 'pause') AS pauses,
+       count(*) FILTER (WHERE kind = 'complete') AS completions, count(*) FILTER (WHERE kind = 'video_error') AS errors
+     FROM analytics.ad_events GROUP BY campaign_id`,
   );
-  return new Map(rows.map((r) => [r.campaign_id, { impressions: Number(r.imp), clicks: Number(r.clk) }]));
+  return new Map(rows.map((r) => [r.campaign_id, {
+    impressions: Number(r.imp), clicks: Number(r.clk), plays: Number(r.plays), pauses: Number(r.pauses),
+    completions: Number(r.completions), videoErrors: Number(r.errors),
+  }]));
 }

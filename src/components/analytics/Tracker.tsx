@@ -13,6 +13,10 @@ let views = 0;
 let view: { id: string; ms: number; sent: number } | null = null;
 let lastActive = Date.now();
 
+export function trackPlayback(campaign: string, event: 'play' | 'pause' | 'complete' | 'video_error') {
+  if (!navigator.webdriver) queue.push({ t: event, id: crypto.randomUUID(), c: campaign });
+}
+
 function send(events: Event[], beacon: boolean) {
   if (!events.length) return;
   const body = JSON.stringify({ e: events });

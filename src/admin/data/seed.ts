@@ -240,6 +240,8 @@ export const PLACEMENTS: AdPlacement[] = [
   { id: 'home-rail', name: 'Homepage rail', location: 'Homepage — right column (3 units)', size: '300 × 250', device: 'desktop' },
   { id: 'home-campaign', name: 'Homepage campaign strip', location: 'Homepage — below opening grid', size: '1520 × 100 / 732 × 196', device: 'all' },
   { id: 'spotlight-side', name: 'Spotlight sidebar', location: 'Homepage — Spotlight column', size: '300 × 250', device: 'desktop' },
+  { id: 'spotlight-video', name: 'YouTube · Standard', location: 'Spotlight right sidebar', size: '16:9', device: 'all' },
+  { id: 'after-spotlight-video', name: 'YouTube · Premium', location: 'After Spotlight, before Opinion', size: '16:9', device: 'all' },
   { id: 'article-rail', name: 'Article rail', location: 'Article pages — right rail', size: '300 × 250', device: 'desktop' },
   { id: 'multimedia-banner', name: 'Next Multimedia banner', location: 'Homepage — multimedia panel', size: '1600 × 272', device: 'all' },
 ];
