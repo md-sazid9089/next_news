@@ -6,7 +6,7 @@ import { SESSION_TTL_SECONDS, STEP_TTL_SECONDS } from '@/admin/server/session';
 import { SecurityScreen } from '@/admin/screens/SecurityScreen';
 import { AuditScreen } from '@/admin/screens/staff/AuditScreen';
 import { requirePage } from '@/staff/guard';
-import { FRESH_SECONDS, SESSION_ABSOLUTE_SECONDS, SESSION_IDLE_SECONDS } from '@/staff/sessions';
+import { FRESH_SECONDS, SESSION_ABSOLUTE_SECONDS } from '@/staff/sessions';
 
 export const metadata: Metadata = { title: 'Security & Audit' };
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function SecurityPage() {
   const { principal } = await requirePage('/security');
   if (principal.kind === 'staff') {
-    return <AuditScreen policy={{ sessionHours: SESSION_ABSOLUTE_SECONDS / 3600, idleMinutes: SESSION_IDLE_SECONDS / 60, freshMinutes: FRESH_SECONDS / 60 }} />;
+    return <AuditScreen policy={{ sessionHours: SESSION_ABSOLUTE_SECONDS / 3600, freshMinutes: FRESH_SECONDS / 60 }} />;
   }
   return (
     <SecurityScreen

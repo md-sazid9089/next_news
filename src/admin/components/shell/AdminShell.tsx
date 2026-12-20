@@ -216,10 +216,10 @@ function SessionWarning() {
 
   if (now === null || sessionExpired) return null;
   const remaining = sessionExpiresAt - now;
-  if (remaining > 10 * 60_000) return null;
+  if (remaining > 5 * 60_000) return null;
   return (
     <div className={styles.sessionBanner} role="status">
-      Your session expires in {Math.max(1, Math.round(remaining / 60_000))} min. Save your work, then sign in again to continue.
+      Your session expires in {Math.max(1, Math.round(remaining / 60_000))} min. Save your work; unsaved article changes are also kept in this tab until you sign in again.
     </div>
   );
 }
@@ -232,10 +232,10 @@ function SessionExpiredDialog() {
       title="Your session has expired"
       onClose={() => {}}
       dismissable={false}
-      footer={<Button variant="primary" onClick={() => window.location.replace(`${href()}?reason=expired`)} data-autofocus>Sign in again</Button>}
+      footer={<Button variant="primary" onClick={() => window.location.replace(`${href()}?reason=expired&next=${encodeURIComponent(window.location.pathname + window.location.search)}`)} data-autofocus>Sign in again</Button>}
     >
       <p style={{ margin: 0, color: 'var(--a-text-2)' }}>
-        For security, console sessions end after 8 hours, after 30 minutes without activity, or when signed out elsewhere. Changes that were not saved could not be sent to the server.
+        Console sessions end 48 hours after sign-in, or when signed out elsewhere. Unsaved article changes are kept in this tab; after you sign in again you will return to this page and can restore them.
       </p>
     </Modal>
   );

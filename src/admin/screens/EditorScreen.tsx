@@ -122,6 +122,27 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
   useUnsavedChanges('article-editor', dirty);
 
+  // Unsaved changes are mirrored to this tab's sessionStorage (cleared when the tab closes), so a lapsed session or
+  // reload never loses work; the editor offers to restore them on return.
+  const backupKey = `tnn-draft:${data.article.id || 'new'}`;
+  const [restorable, setRestorable] = useState<AdminArticle | null>(() => {
+    try {
+      const kept = JSON.parse(window.sessionStorage.getItem(backupKey) ?? 'null') as { article: AdminArticle } | null;
+      return kept && JSON.stringify(kept.article) !== JSON.stringify(data.article) ? kept.article : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (restorable) return;
+    if (!dirty) return window.sessionStorage.removeItem(backupKey);
+    const t = setTimeout(() => {
+      try { window.sessionStorage.setItem(backupKey, JSON.stringify({ article: draft })); } catch { /* storage full or disabled */ }
+    }, 1_000);
+    return () => clearTimeout(t);
+  }, [backupKey, dirty, draft, restorable]);
+  const discardBackup = () => { window.sessionStorage.removeItem(backupKey); setRestorable(null); };
+
   const category = data.categories.find((c) => c.slug === draft.category);
   const issues = attentionIssues(draft);
   const v = draft.versions[lang];
@@ -321,6 +342,13 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
 
   return (
     <>
+      {restorable && (
+        <Notice tone="warning">
+          This tab kept unsaved changes to this article from before you were signed out or reloaded.{' '}
+          <Button size="sm" variant="primary" onClick={() => { setDraft(restorable); setRestorable(null); }}>Restore changes</Button>{' '}
+          <Button size="sm" onClick={discardBackup}>Discard</Button>
+        </Notice>
+      )}
       <PageHeader
         eyebrow={isNew && !isSaved ? 'New article' : `Article ${draft.id}`}
         title={draft.versions.en?.headline || draft.versions.bn?.headline || 'Untitled article'}

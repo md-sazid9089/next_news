@@ -30,7 +30,7 @@ function describe(event: SecurityEvent): string {
     .join(' · ');
 }
 
-export function AuditScreen({ policy }: { policy: { sessionHours: number; idleMinutes: number; freshMinutes: number } }) {
+export function AuditScreen({ policy }: { policy: { sessionHours: number; freshMinutes: number } }) {
   const { request } = useStaffCall();
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -70,7 +70,7 @@ export function AuditScreen({ policy }: { policy: { sessionHours: number; idleMi
         <div className={s.statGrid} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
           <Stat label="Sign-ins (24 h)" value={recent.filter((e) => e.type === 'signin.success').length} />
           <Stat label="Failed attempts (24 h)" value={recent.filter((e) => e.outcome === 'failure').length} />
-          <Stat label="Session lifetime" value={`${policy.sessionHours} h`} meta={`Idle timeout ${policy.idleMinutes} min`} />
+          <Stat label="Session lifetime" value={`${policy.sessionHours} h`} meta="From sign-in, no idle timeout" />
           <Stat label="Re-authentication" value={`${policy.freshMinutes} min`} meta="For sensitive changes" />
         </div>
         <Card flush>
