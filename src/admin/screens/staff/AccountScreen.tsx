@@ -163,7 +163,7 @@ export function AccountScreen() {
           </form>
         </Card>
 
-        <Card title="Signed-in sessions" subtitle="Sessions end after 8 hours, or 30 minutes without activity." actions={data.sessions.length > 1 ? <Button size="sm" icon={<LogOut size={14} aria-hidden />} onClick={signOutOthers} busy={busy === 'others'}>Sign out other sessions</Button> : undefined} flush>
+        <Card title="Signed-in sessions" subtitle="Sessions end 48 hours after sign-in, or when you sign out." actions={data.sessions.length > 1 ? <Button size="sm" icon={<LogOut size={14} aria-hidden />} onClick={signOutOthers} busy={busy === 'others'}>Sign out other sessions</Button> : undefined} flush>
           <div className={ui.tableWrap}>
             <table className={ui.table}>
               <thead><tr><th>Device</th><th>Signed in</th><th>Last active</th><th>Network</th><th><span className="sr-only">Actions</span></th></tr></thead>

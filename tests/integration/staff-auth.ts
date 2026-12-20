@@ -167,12 +167,24 @@ await check('an MFA challenge allows at most five code attempts', async () => {
   assert.equal(r.ok === false && r.error, 'challenge-expired');
 });
 
-await check('sessions end on revocation, idle timeout and absolute expiry', async () => {
+await check('sessions last 48 hours with no idle timeout, then end on absolute expiry or revocation', async () => {
   const session = (await validateSession(ownerSession))!;
   assert.ok(session);
-  await q(`UPDATE staff_auth.sessions SET last_seen_at = now() - interval '31 minutes' WHERE id = $1`, [session.id]);
-  assert.equal(await validateSession(ownerSession), null, 'idle timeout');
-  await q(`UPDATE staff_auth.sessions SET last_seen_at = now(), expires_at = now() - interval '1 second' WHERE id = $1`, [session.id]);
+  const lifetime = Date.parse(session.expiresAt) - Date.parse(session.createdAt);
+  assert.ok(Math.abs(lifetime - 48 * 3600_000) < 60_000, `48-hour lifetime, got ${lifetime} ms`);
+  // Shift the session back in time instead of waiting: idle for 30 min, 8 h and 24 h is still signed in.
+  for (const idle of ['31 minutes', '8 hours', '24 hours']) {
+    await q(`UPDATE staff_auth.sessions SET created_at = now() - $2::interval, last_seen_at = now() - $2::interval,
+              expires_at = now() - $2::interval + interval '48 hours' WHERE id = $1`, [session.id, idle]);
+    assert.ok(await validateSession(ownerSession, false), `valid after ${idle} idle`);
+  }
+  // Activity never pushes expiry past 48 hours from sign-in.
+  const before = (await one<{ expires_at: Date }>('SELECT expires_at FROM staff_auth.sessions WHERE id = $1', [session.id]))!.expires_at;
+  await validateSession(ownerSession);
+  const after = (await one<{ expires_at: Date }>('SELECT expires_at FROM staff_auth.sessions WHERE id = $1', [session.id]))!.expires_at;
+  assert.equal(after.getTime(), before.getTime(), 'activity does not extend expiry');
+  await q(`UPDATE staff_auth.sessions SET created_at = now() - interval '48 hours 1 second', last_seen_at = now(),
+            expires_at = now() - interval '1 second' WHERE id = $1`, [session.id]);
   assert.equal(await validateSession(ownerSession), null, 'absolute expiry');
   await q(`UPDATE staff_auth.sessions SET expires_at = now() + interval '1 hour' WHERE id = $1`, [session.id]);
   assert.ok(await validateSession(ownerSession));

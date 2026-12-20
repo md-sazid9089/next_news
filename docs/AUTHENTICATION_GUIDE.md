@@ -18,7 +18,7 @@ For everyone who works in the newsroom console: journalists, editors and adminis
    - If you don't have your phone, choose **Use a recovery code** instead.
 5. You arrive at the dashboard. You only see the sections your role can use.
 
-You stay signed in for up to **8 hours**. If you are inactive for **30 minutes**, you are signed out, and the sign-in page tells you why. Before sensitive changes, the console may ask for your password (and code) again. Always use **Sign out** on shared computers. There is no "remember me".
+You stay signed in for up to **48 hours** from sign-in, across reloads and browser restarts, with no inactivity timeout. The console warns you 5 minutes before the session ends; unsaved article changes are kept in that browser tab, and signing in again returns you to the page you were on. Before sensitive changes, the console may ask for your password (and code) again. Always use **Sign out** on shared computers. There is no "remember me".
 
 ## Accepting an invitation
 

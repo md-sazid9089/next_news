@@ -35,8 +35,7 @@ export async function listStaff(): Promise<StaffListing[]> {
     `SELECT u.id, u.email, u.name, u.role, u.department, u.status, u.mfa_required, (u.totp_enabled_at IS NOT NULL) AS mfa_enabled,
             (SELECT count(*)::int FROM staff_auth.recovery_codes r WHERE r.user_id = u.id AND r.used_at IS NULL) AS recovery_left,
             u.last_login_at, u.created_at,
-            (SELECT count(*)::int FROM staff_auth.sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > now()
-                AND s.last_seen_at > now() - interval '30 minutes') AS sessions,
+            (SELECT count(*)::int FROM staff_auth.sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > now()) AS sessions,
             (SELECT max(t.expires_at) FROM staff_auth.tokens t WHERE t.user_id = u.id AND t.purpose = 'invite' AND t.consumed_at IS NULL
                 AND t.revoked_at IS NULL AND t.expires_at > now()) AS invite_expires_at
        FROM staff_auth.users u ORDER BY (u.status = 'archived'), u.role, u.name`,

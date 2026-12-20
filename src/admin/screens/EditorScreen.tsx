@@ -89,7 +89,7 @@ export function EditorScreen({ id, initialLang = 'en' }: { id?: string; initialL
 }
 
 function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean; initialLang: Lang }) {
-  const { href, navigate, can } = useAdmin();
+  const { href, navigate, can, principal } = useAdmin();
   const mayPublish = can('article.publish');
   const router = useRouter();
   const toast = useToast();
@@ -121,6 +121,27 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
   useUnsavedChanges('article-editor', dirty);
+
+  // Unsaved changes are mirrored to this tab's sessionStorage (cleared when the tab closes), so a lapsed session or
+  // reload never loses work; the editor offers to restore them on return. Keys are per account and cleared on sign-out.
+  const newKey = `tnn-draft:${principal.userId}:new`;
+  const backupKey = isNew && !isSaved ? newKey : `tnn-draft:${principal.userId}:${data.article.id}`;
+  const [restorable, setRestorable] = useState<AdminArticle | null>(() => {
+    try {
+      const kept = JSON.parse(window.sessionStorage.getItem(backupKey) ?? 'null') as { article: AdminArticle } | null;
+      return kept && JSON.stringify(kept.article) !== JSON.stringify(data.article) ? kept.article : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!dirty) {
+      if (!restorable) window.sessionStorage.removeItem(backupKey);
+      return;
+    }
+    try { window.sessionStorage.setItem(backupKey, JSON.stringify({ article: draft })); } catch { /* storage full or disabled */ }
+  }, [backupKey, dirty, draft, restorable]);
+  const discardBackup = () => { window.sessionStorage.removeItem(backupKey); setRestorable(null); };
 
   const category = data.categories.find((c) => c.slug === draft.category);
   const issues = attentionIssues(draft);
@@ -162,6 +183,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     setSaved(result);
     setDraft(result);
     setIsSaved(true);
+    if (isNew) window.sessionStorage.removeItem(newKey);
     if (isNew) router.replace(href(`/articles/${result.id}`));
     return result;
   };
@@ -321,6 +343,13 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
 
   return (
     <>
+      {restorable && (
+        <Notice tone="warning">
+          This tab kept unsaved changes to this article from before you were signed out or reloaded.{' '}
+          <Button size="sm" variant="primary" onClick={() => { setDraft(restorable); setRestorable(null); }}>Restore changes</Button>{' '}
+          <Button size="sm" onClick={discardBackup}>Discard</Button>
+        </Notice>
+      )}
       <PageHeader
         eyebrow={isNew && !isSaved ? 'New article' : `Article ${draft.id}`}
         title={draft.versions.en?.headline || draft.versions.bn?.headline || 'Untitled article'}

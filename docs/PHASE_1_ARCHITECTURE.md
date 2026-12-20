@@ -68,8 +68,8 @@ A trigger keeps `security_events` append-only: no UPDATE, no TRUNCATE, and no DE
    - A recovery code is consumed with `UPDATE … WHERE used_at IS NULL RETURNING`.
 4. **Enrollment.** `enroll-start` returns the QR SVG and the manual key, and stores the secret encrypted as pending. `enroll-confirm` verifies a code, activates the secret, issues ten recovery codes (shown once) and creates the session.
 5. **Session.** Cookie `tnn_staff_session` holds a random token, scoped to the private path, HttpOnly, Secure, SameSite=Strict, with no remember-me. Every request re-reads the row; there is no signed-cookie cache. The limits:
-   - 8 hours absolute;
-   - 30 minutes idle (status polls do not count as activity);
+   - 48 hours absolute from sign-in, never extended by activity;
+   - no idle timeout;
    - 5 minutes freshness for sensitive actions;
    - suspension, revocation, password reset, role change and key revocation take effect on the next request;
    - a database error fails closed.

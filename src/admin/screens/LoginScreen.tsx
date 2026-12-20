@@ -21,9 +21,16 @@ interface AuthResponse {
   recoveryCodes?: string[];
 }
 
+/** The console page to return to after signing in again (same private path only), or the given fallback. */
+function returnTo(basePath: string, fallback?: string): string {
+  const next = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('next');
+  const safe = next && next.startsWith(`${basePath}/`) && !next.startsWith(`${basePath}/api/`) && !/\/\/|\\/.test(next);
+  return safe ? next : (fallback ?? `${basePath}/dashboard`);
+}
+
 const REASONS = {
   expired: 'Your session expired. Sign in again to continue.',
-  idle: 'You were signed out after 30 minutes without activity.',
+  idle: 'You were signed out. Sign in again to continue.',
   'signed-out': 'You have been signed out.',
   signin: 'Sign in to open the newsroom console.',
 } as const;
@@ -58,7 +65,7 @@ export function LoginScreen(props: { basePath: string; mode: 'staff' | 'legacy';
               <>
                 <li><KeyRound size={16} aria-hidden /> Staff Access Key, then your own account</li>
                 <li><Smartphone size={16} aria-hidden /> Google Authenticator for editors and admins</li>
-                <li><Lock size={16} aria-hidden /> Sessions end after 8 hours or 30 idle minutes</li>
+                <li><Lock size={16} aria-hidden /> Stay signed in for up to 48 hours</li>
               </>
             ) : (
               <>
@@ -198,7 +205,7 @@ function StaffLogin({ basePath, reason, legacyAvailable }: { basePath: string; r
       }
       setPassword('');
       setDeadline(null);
-      if (res.body.next === 'done') return window.location.assign(res.body.redirect ?? `${basePath}/dashboard`);
+      if (res.body.next === 'done') return window.location.assign(returnTo(basePath, res.body.redirect));
       if (res.body.next === 'mfa') return setStep('mfa');
       setStep('enroll');
       await loadEnrollment();
@@ -215,7 +222,7 @@ function StaffLogin({ basePath, reason, legacyAvailable }: { basePath: string; r
         if (res.body.error === 'challenge-expired') return restart(staffError(res.body));
         return setError(staffError(res.body));
       }
-      window.location.assign(res.body.redirect ?? `${basePath}/dashboard`);
+      window.location.assign(returnTo(basePath, res.body.redirect));
     });
   };
 
@@ -231,7 +238,7 @@ function StaffLogin({ basePath, reason, legacyAvailable }: { basePath: string; r
         return setError(staffError(res.body));
       }
       setCodes(res.body.recoveryCodes ?? []);
-      setRedirect(res.body.redirect ?? `${basePath}/dashboard`);
+      setRedirect(returnTo(basePath, res.body.redirect));
       setStep('codes');
     });
   };
@@ -541,7 +548,7 @@ function LegacyLogin({ basePath, configured, devMock, reason }: { basePath: stri
         setReveal(false);
         return;
       }
-      window.location.assign(body.redirect ?? `${basePath}/dashboard`);
+      window.location.assign(returnTo(basePath, body.redirect));
     } catch {
       setError(legacyError({}, step));
     } finally {

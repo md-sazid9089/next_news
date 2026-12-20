@@ -12,8 +12,8 @@ export const SESSION_COOKIE = 'tnn_staff_session';
 export const GATE_COOKIE = 'tnn_gate';
 export const CHALLENGE_COOKIE = 'tnn_challenge';
 
-export const SESSION_ABSOLUTE_SECONDS = 8 * 60 * 60;
-export const SESSION_IDLE_SECONDS = 30 * 60;
+/** Sessions last 48 hours from sign-in, with no idle timeout and no renewal past that limit. */
+export const SESSION_ABSOLUTE_SECONDS = 48 * 60 * 60;
 export const FRESH_SECONDS = 5 * 60;
 export const GATE_SECONDS = 5 * 60;
 export const CHALLENGE_SECONDS = 5 * 60;
@@ -73,7 +73,7 @@ interface SessionRow {
 
 /**
  * The live session for a cookie token, or null. Throws on database errors so callers fail closed. `touch` records
- * activity for the idle timeout; background status polls pass false so an open tab alone never keeps a session alive.
+ * activity (shown in the session list); background status polls pass false. Activity never extends `expires_at`.
  */
 export async function validateSession(token: string | undefined, touch = true): Promise<StaffSession | null> {
   if (!token || token.length > 100) return null;
@@ -82,9 +82,8 @@ export async function validateSession(token: string | undefined, touch = true): 
             s.fresh_at > now() - make_interval(secs => $2) AS fresh,
             s.last_seen_at < now() - interval '60 seconds' AS touch
        FROM staff_auth.sessions s JOIN staff_auth.users u ON u.id = s.user_id
-      WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
-        AND s.last_seen_at > now() - make_interval(secs => $3) AND u.status = 'active'`,
-    [tokenDigest(token), FRESH_SECONDS, SESSION_IDLE_SECONDS],
+      WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND u.status = 'active'`,
+    [tokenDigest(token), FRESH_SECONDS],
   );
   if (!row) return null;
   if (touch && row.touch) await q('UPDATE staff_auth.sessions SET last_seen_at = now() WHERE id = $1 AND revoked_at IS NULL', [row.id]);
@@ -140,9 +139,9 @@ export interface SessionListing {
 export async function listUserSessions(userId: string): Promise<SessionListing[]> {
   return q<SessionListing>(
     `SELECT id, created_at, last_seen_at, expires_at, ip_masked, agent, mfa_verified FROM staff_auth.sessions
-      WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() AND last_seen_at > now() - make_interval(secs => $2)
+      WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
       ORDER BY last_seen_at DESC`,
-    [userId, SESSION_IDLE_SECONDS],
+    [userId],
   );
 }
 
