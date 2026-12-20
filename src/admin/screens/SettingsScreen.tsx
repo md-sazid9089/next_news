@@ -1,6 +1,7 @@
 'use client';
 
 import { RotateCcw, Save } from 'lucide-react';
+import { isEmail, isFacebookUrl, isXUrl } from '@/config/contact';
 import { useMemo, useState } from 'react';
 import { useUnsavedChanges } from '../components/shell/AdminContext';
 import { AdminLink } from '../components/shell/AdminLink';
@@ -26,7 +27,9 @@ function validate(v: SiteSettings): Record<string, string> {
   if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(v.canonicalBase.replace(/\/$/, ''))) e.canonicalBase = 'Use a full https:// URL without a trailing path.';
   if (!v.titleTemplate.includes('%s')) e.titleTemplate = 'Include %s where the page title goes.';
   if (v.twitterHandle && !/^@\w{1,15}$/.test(v.twitterHandle)) e.twitterHandle = 'Use the @handle format.';
-  if (v.facebookUrl && !/^https:\/\//.test(v.facebookUrl)) e.facebookUrl = 'Use a full https:// URL.';
+  if (v.facebookUrl && !isFacebookUrl(v.facebookUrl)) e.facebookUrl = 'Use a full https://www.facebook.com/… page link.';
+  if (v.xUrl && !isXUrl(v.xUrl)) e.xUrl = 'Use a full https://x.com/… profile link.';
+  if (v.contactEmail && !isEmail(v.contactEmail)) e.contactEmail = 'Enter a valid email address.';
   if (!Number.isInteger(v.articlesPerPage) || v.articlesPerPage < 5 || v.articlesPerPage > 100) e.articlesPerPage = 'Choose between 5 and 100.';
   for (const l of LANGS) {
     if (!v.seo[l].title.trim()) e[`seo.${l}.title`] = 'Default title is required.';
@@ -57,7 +60,7 @@ function SettingsForm({ initial }: { initial: SiteSettings }) {
     const keys = Object.keys(e);
     if (keys.length) {
       const first = keys[0]!;
-      setSection(first.startsWith('seo.') ? 'seo' : ['twitterHandle', 'facebookUrl', 'defaultOgImage'].includes(first) ? 'social' : 'general');
+      setSection(first.startsWith('seo.') ? 'seo' : ['twitterHandle', 'facebookUrl', 'xUrl', 'contactEmail', 'defaultOgImage'].includes(first) ? 'social' : 'general');
       if (first.startsWith('seo.')) setSeoLang(first.split('.')[1] as Lang);
       toast('Fix the highlighted fields before saving.', 'error');
       return;
@@ -135,6 +138,8 @@ function SettingsForm({ initial }: { initial: SiteSettings }) {
               {v.defaultOgImage && <div className={ui.full}><img src={v.defaultOgImage} alt="Default share image preview" style={{ maxWidth: 360, width: '100%', border: '1px solid var(--a-border)', borderRadius: 6 }} /></div>}
               <Field label="X (Twitter) handle" error={errors.twitterHandle}>{(p) => <TextInput {...p} value={v.twitterHandle} placeholder="@thenextnews" onChange={(e) => set('twitterHandle', e.target.value)} />}</Field>
               <Field label="Facebook page URL" error={errors.facebookUrl}>{(p) => <TextInput {...p} type="url" value={v.facebookUrl} onChange={(e) => set('facebookUrl', e.target.value)} />}</Field>
+              <Field label="X profile URL" error={errors.xUrl} hint="Shown in the footer and contact page. Leave empty to hide.">{(p) => <TextInput {...p} type="url" value={v.xUrl ?? ''} onChange={(e) => set('xUrl', e.target.value)} />}</Field>
+              <Field label="Public contact email" error={errors.contactEmail} hint="Shown to readers. Not used for staff sign-in or recovery.">{(p) => <TextInput {...p} type="email" value={v.contactEmail ?? ''} onChange={(e) => set('contactEmail', e.target.value)} />}</Field>
             </div>
           )}
           {section === 'articles' && <ArticleSeo />}

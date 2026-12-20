@@ -1,5 +1,6 @@
 import { brand } from '@/config/brand';
-import { ArrowUp, Facebook, Instagram, Twitter, Youtube } from 'lucide-react';
+import { ArrowUp, Facebook, Mail, Twitter } from 'lucide-react';
+import type { PublicContact } from '@/config/contact';
 import LocaleLink from '@/components/i18n/LocaleLink';
 import { LanguageSwitch } from '@/components/i18n/LanguageSwitch';
 import { getStaticPage } from '@/data/staticPages';
@@ -29,13 +30,11 @@ const publication = [
 ];
 const legal = ['privacy-policy', 'comment-policy'];
 
-// The same profile URLs the previous footer used (brand.social); swap them in brand.ts once official accounts exist.
-const social = [
-  { label: 'Facebook', href: brand.social.facebook, Icon: Facebook },
-  { label: 'YouTube', href: brand.social.youtube, Icon: Youtube },
-  { label: 'Instagram', href: brand.social.instagram, Icon: Instagram },
-  { label: 'X / Twitter', href: brand.social.x, Icon: Twitter },
-];
+/** Only the official profiles configured in Settings; an empty value hides the link. */
+const socialLinks = (c: PublicContact) => [
+  { label: 'Facebook', href: c.facebook, Icon: Facebook },
+  { label: 'X / Twitter', href: c.x, Icon: Twitter },
+].filter((l) => l.href);
 
 function pageTitle(slug: string, locale: Locale): string {
   const page = getStaticPage(slug);
@@ -43,7 +42,7 @@ function pageTitle(slug: string, locale: Locale): string {
 }
 
 /** Footer: four link columns, the dark wordmark and tagline, then legal links. Server-rendered, no data queries. */
-export function Footer({ locale = 'en' }: { locale?: Locale }) {
+export function Footer({ locale = 'en', contact }: { locale?: Locale; contact: PublicContact }) {
   const isBn = locale === 'bn';
   return (
     <footer className={styles.footer}>
@@ -69,7 +68,7 @@ export function Footer({ locale = 'en' }: { locale?: Locale }) {
           <section className={styles.col}>
             <h2 className={styles.heading}>{t(locale, 'footerSocial')}</h2>
             <ul className={styles.list}>
-              {social.map(({ label, href, Icon }) => (
+              {socialLinks(contact).map(({ label, href, Icon }) => (
                 <li key={label}>
                   <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t(locale, 'externalDemoLink', { label })}>
                     <Icon size={16} aria-hidden="true" className={styles.icon} />
@@ -77,6 +76,14 @@ export function Footer({ locale = 'en' }: { locale?: Locale }) {
                   </a>
                 </li>
               ))}
+              {contact.email && (
+                <li>
+                  <a href={`mailto:${contact.email}`}>
+                    <Mail size={16} aria-hidden="true" className={styles.icon} />
+                    <span>{contact.email}</span>
+                  </a>
+                </li>
+              )}
             </ul>
           </section>
           <section className={`${styles.col} ${styles.utilities}`}>

@@ -33,12 +33,10 @@ export const brand = {
     favicon: '/branding/favicon.ico',
     ogImage: '/branding/og-image.png',
   },
+  /** Defaults for the public profiles and contact address; the Super Admin can override them in Settings. */
   social: {
-    facebook: 'https://www.facebook.com/',
-    youtube: 'https://www.youtube.com/',
-    x: 'https://x.com/',
-    pinterest: 'https://www.pinterest.com/',
-    linkedin: 'https://www.linkedin.com/',
-    instagram: 'https://www.instagram.com/',
+    facebook: 'https://www.facebook.com/nextnews.online24',
+    x: 'https://x.com/thenextnews24?s=11',
   },
+  contactEmail: 'contact.nextnews@gmail.com',
 } as const;

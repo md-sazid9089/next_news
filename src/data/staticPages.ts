@@ -8,7 +8,7 @@ export interface StaticPage {
 
 export const staticPages: StaticPage[] = [
   { slug: "about-us", title: "About Us", paragraphs: ["The Next News is a digital news platform delivering timely news, insightful analysis and stories that matter, in both English and Bangla.", "Our newsroom covers national news, politics, business, sports, lifestyle, opinion and culture, with every story available in English and Bangla.", "The Next News is not affiliated with, endorsed by, or connected to any other news organisation."] },
-  { slug: "contact-us", title: "Contact Us", paragraphs: ["Newsroom, advertising and subscription contact details will be published here."] },
+  { slug: "contact-us", title: "Contact Us", paragraphs: ["For news tips, corrections, advertising and general enquiries, email us or message us on our official social media pages."] },
   { slug: "comment-policy", title: "Comment Policy", paragraphs: ["Readers are encouraged to keep discussion civil, relevant and free of personal attacks, hate speech and misinformation.", "Reader comments are not currently enabled."] },
   { slug: "apps", title: "Apps", placeholder: true, paragraphs: ["The Next News mobile apps are coming soon."] },
   { slug: "archive", title: "Archive", placeholder: true, paragraphs: ["A date-based archive is coming soon. Use Today’s News or search to browse our stories."] },
