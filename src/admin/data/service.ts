@@ -148,3 +148,12 @@ export function blankVersion() {
 }
 
 export { primaryVersion, stripHtml };
+
+export type EnquiryStatus = 'unread' | 'read' | 'archived';
+export interface Enquiry {
+  id: string; name: string; email: string; subject: string; category: string; message: string;
+  created_at: string; status: EnquiryStatus; delivery: string;
+}
+export function inbox(status: EnquiryStatus, offset: number, id?: string) {
+  return send<Enquiry[]>(JSON.stringify({ method: 'inbox', args: [status, offset, id] }), { 'Content-Type': 'application/json' });
+}

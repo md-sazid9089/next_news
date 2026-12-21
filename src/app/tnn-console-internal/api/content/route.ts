@@ -1,3 +1,5 @@
+import { tx } from '@/staff/db';
+import { audit } from '@/staff/audit';
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { AdminServiceError } from '@/admin/data/contract';
@@ -92,6 +94,20 @@ export async function POST(request: NextRequest) {
           updatedAt: typeof raw.last_updated === 'string' ? raw.last_updated : undefined,
         },
       });
+    }
+    if (body?.method === 'inbox') {
+      if (!allowed(principal, 'settings.manage')) return fail('Access denied.', 'forbidden');
+      const [status, offset, id] = Array.isArray(body.args) ? body.args : [];
+      if (!['read', 'unread', 'archived'].includes(status) || !Number.isSafeInteger(offset) || offset < 0 ||
+          (id != null && (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)))) return fail('Invalid request.', 'validation');
+      const result = await tx(async client => {
+        const rows = id
+          ? await client.query('UPDATE staff_auth.enquiries SET status=$1 WHERE id=$2 RETURNING id', [status, id])
+          : await client.query('SELECT * FROM staff_auth.enquiries WHERE status=$1 ORDER BY created_at DESC, id LIMIT 21 OFFSET $2', [status, offset]);
+        await audit({ type: id ? 'enquiry.status' : 'enquiry.list', actorId: actor.userId, outcome: 'success', metadata: { status, resource: id ?? 'inbox' } }, client);
+        return rows.rows;
+      });
+      return reply({ result });
     }
     if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
     // JSON turns omitted trailing arguments into null; the service expects undefined.

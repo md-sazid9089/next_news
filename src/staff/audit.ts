@@ -17,7 +17,7 @@ export type SecurityEventType =
   | 'key.created' | 'key.rotated' | 'key.revoked'
   | 'owner.bootstrap' | 'owner.recovery'
   | 'email.sent' | 'email.failed' | 'email.blocked'
-  | 'access.denied';
+  | 'enquiry.status' | 'enquiry.list' | 'access.denied';
 
 export interface SecurityEventInput {
   type: SecurityEventType;

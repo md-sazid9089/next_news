@@ -1,3 +1,4 @@
+import { defaults } from './websitePages';
 /** Public contact details from the Super Admin's site settings (server only), cached for a minute. */
 import { unstable_cache } from 'next/cache';
 import type { SiteSettings } from '@/admin/types';
@@ -14,4 +15,9 @@ export async function getPublicContact(): Promise<PublicContact> {
   } catch {
     return publicContact(null);
   }
+}
+
+export async function websitePages() {
+  if (!hasDatabase()) return defaults;
+  return (await readDoc<SiteSettings>('settings'))?.pages ?? defaults;
 }

@@ -220,6 +220,7 @@ export interface HomepageConfig {
 }
 
 export interface SiteSettings {
+  pages?: import('@/lib/websitePages').WebsitePages;
   siteName: string;
   tagline: string;
   canonicalBase: string;
