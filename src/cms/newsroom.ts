@@ -1,3 +1,4 @@
+import { validPages } from '@/lib/websitePages';
 import { isVideo, validDestination, youtubeId } from '@/lib/videoAds';
 import { randomUUID } from 'node:crypto';
 import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService, type ArticleRevision, type NewsroomNotification } from '@/admin/data/contract';
@@ -146,6 +147,7 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
       const s = first as SiteSettings;
       if (!isObject(s) || !str(s.siteName, 200) || !str(s.canonicalBase, 300) || !isObject(s.seo)) throw invalid('settings');
       if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(s.canonicalBase)) throw new AdminServiceError('Canonical base URL must be an https:// origin.', 'validation');
+      if (s.pages !== undefined && !validPages(s.pages)) throw invalid('website pages');
       if (!str(s.facebookUrl, 300) || (s.facebookUrl && !isFacebookUrl(s.facebookUrl))) throw new AdminServiceError('Use a full https://www.facebook.com/… page link, or leave it empty.', 'validation');
       if (!optStr(s.xUrl, 300) || (s.xUrl && !isXUrl(s.xUrl))) throw new AdminServiceError('Use a full https://x.com/… profile link, or leave it empty.', 'validation');
       if (!optStr(s.contactEmail, 254) || (s.contactEmail && !isEmail(s.contactEmail))) throw new AdminServiceError('Enter a valid public contact email, or leave it empty.', 'validation');

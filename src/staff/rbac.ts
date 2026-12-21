@@ -112,6 +112,7 @@ export const PAGE_PERMISSIONS: Record<string, Permission> = {
   '/taxonomy': 'taxonomy.manage',
   '/analytics': 'analytics.view',
   '/advertisements': 'ads.manage',
+  '/website-pages': 'settings.manage',
   '/settings': 'settings.manage',
   '/security': 'audit.view',
   '/staff': 'staff.manage',

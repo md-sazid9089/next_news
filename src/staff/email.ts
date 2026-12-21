@@ -11,7 +11,7 @@ import { audit, emailDomain } from './audit';
 import { recipientAllowed, staffConfig } from './config';
 import { q } from './db';
 
-export type EmailKind = 'reset' | 'invite' | 'password-changed' | 'mfa-changed' | 'owner-recovery' | 'account-status';
+export type EmailKind = 'contact' | 'reset' | 'invite' | 'password-changed' | 'mfa-changed' | 'owner-recovery' | 'account-status';
 
 export interface EmailMessage {
   kind: EmailKind;

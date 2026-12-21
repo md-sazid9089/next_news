@@ -54,6 +54,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'System',
     items: [
+      { path: '/website-pages', label: 'Website Pages', icon: Newspaper },
       { path: '/settings', label: 'SEO & Settings', icon: Settings },
       { path: '/security', label: 'Security & Audit', icon: ShieldCheck },
       { path: '/staff', label: 'Staff', icon: Users, staffOnly: true },
