@@ -224,7 +224,9 @@ async function openTransaction() {
 }
 
 /** Adds or changes many records with one statement per 50. Like `writeRow`, a record that exists keeps its position. */
-export async function writeRows(rows: Row[]): Promise<void> {
+export async function writeRows(input: Row[]): Promise<void> {
+  // One statement may name a record only once; the last version wins, as it did one by one.
+  const rows = [...new Map(input.map((r) => [r.key, r])).values()];
   if (!rows.length) return;
   forgetCache();
   const { db, records } = await openTransaction();
