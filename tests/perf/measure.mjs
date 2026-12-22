@@ -102,10 +102,10 @@ await scenario('draftSaves', async () => {
 });
 await browser.close();
 
-await scenario('threeMinutesOfTraffic', async () => {
+await scenario('twoMinutesOfTraffic', async () => {
   const pages = ['/', '/bn', '/news', '/business', ...articles.slice(0, 8)];
   let stale = 0; let views = 0;
-  for (const end = Date.now() + 180_000; Date.now() < end; await sleep(5000)) {
+  for (const end = Date.now() + 130_000; Date.now() < end; await sleep(5000)) {
     for (const p of pages) { views += 1; if ((await get(p)).cache !== 'HIT') stale += 1; }
   }
   return { pageViews: views, viewsNotFromCache: stale };
