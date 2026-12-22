@@ -177,6 +177,27 @@ jobs:
           done
           for d in before after; do echo "$d"; grep -E "Elapsed|Maximum resident|User time|System time" build-$d.log; done
       - run: cd after && pnpm exec playwright install --with-deps chromium && echo "PLAYWRIGHT_CHROMIUM_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+      # Cloudinary is a stand-in, and Postgres answers as slowly as Singapore does from the USA (230 ms a round trip).
+      - name: Cloudinary requests and newsroom waiting time
+        env:
+          CLOUDINARY_CLOUD_NAME: ci-only
+          CLOUDINARY_API_KEY: '123456789012345'
+          CLOUDINARY_API_SECRET: ci-only-secret-not-used-anywhere
+        run: |
+          node after/tests/perf/infrastructure.mjs delay 6432 230 & slow=$!
+          port=3301
+          for d in before after; do
+            log=$PWD/cloudinary-$d.log
+            (cd $d && CLOUDINARY_LOG=$log NODE_OPTIONS="--import $GITHUB_WORKSPACE/after/tests/ci/cloudinary-stand-in.mjs" \
+              DATABASE_URL=postgres://ci:ci-only@localhost:6432/$d NEXT_PUBLIC_SITE_URL=http://localhost:$port \
+              exec node node_modules/next/dist/bin/next start -p $port > ../infra-$d.log 2>&1) &
+            for _ in $(seq 60); do curl -sf http://localhost:$port/api/health > /dev/null && break; sleep 1; done
+            (cd after && node tests/perf/infrastructure.mjs $d http://localhost:$port postgres://ci:ci-only@localhost:5432/$d $log)
+            kill $(ss -ltnp "sport = :$port" | grep -oP 'pid=\K\d+' | head -1); port=$((port + 1))
+          done
+          kill $slow
+          node after/tests/perf/compare.mjs after/infra-before.json after/infra-after.json | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Measure one after the other
         run: |
           port=3201

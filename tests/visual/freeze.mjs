@@ -12,7 +12,7 @@ import { VIEWPORTS, executablePath, measureLandmarks, measureTitles, openPage } 
 const only = process.argv.slice(2).map(Number);
 mkdirSync('research/measurements/v2/frozen', { recursive: true });
 mkdirSync('references/screenshots/original', { recursive: true });
-const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--host-resolver-rules=MAP *.cloudinary.com ~NOTFOUND'] });
 for (const [w, h] of VIEWPORTS) {
   if (only.length && !only.includes(w)) continue;
   const page = await openPage(browser, 'https://www.thedailystar.net/', w, h, true);

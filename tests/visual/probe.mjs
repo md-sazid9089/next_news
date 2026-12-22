@@ -8,7 +8,7 @@ const cloneUrl = process.argv[4] ?? 'http://localhost:3000/';
 const frozenPath = `research/measurements/v2/frozen/original-${width}.json`;
 const height = { 1920: 1080, 1440: 900, 1280: 800, 1024: 768, 768: 1024, 430: 932, 390: 844, 360: 800 }[width] ?? 900;
 
-const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--host-resolver-rules=MAP *.cloudinary.com ~NOTFOUND'] });
 // The reference is read from the frozen snapshot (the live site changes between loads); pass LIVE=1 to re-measure.
 let o; let oTitles; let source;
 if (existsSync(frozenPath) && !process.env.LIVE) {

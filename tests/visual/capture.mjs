@@ -17,7 +17,7 @@ const viewports = [
   [768, 1024], [430, 932], [390, 844], [360, 800],
 ];
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
-const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--host-resolver-rules=MAP *.cloudinary.com ~NOTFOUND'] });
 
 for (const [width, height] of viewports) {
   const page = await browser.newPage({ viewport: { width, height } });
