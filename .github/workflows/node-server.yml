@@ -6,7 +6,7 @@ name: Node server tests
 on:
   pull_request:
   push:
-    branches: [main, 'claude/**']
+    branches: [main, 'claude/**', 'perf/**']
   workflow_dispatch:
 
 permissions:
@@ -95,7 +95,8 @@ jobs:
           [ "$(status http://localhost:3150$ADMIN_PATH)" = 404 ]
           [ "$(status http://localhost:3142$ADMIN_PATH)" = 200 ]
           [ "$(status http://localhost:3142/tnn-console-internal)" = 404 ]
-          kill $closed
+          # The shared-key run keeps it, as a second process on the same disk that never writes anything itself.
+          if [ "$STAFF_AUTH_MODE" = legacy ]; then echo "SECOND_BASE_URL=http://localhost:3150" >> "$GITHUB_ENV"; else kill $closed; fi
           moved=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: tnn-ci.example' http://localhost:3142/news)
           echo "bare domain: $moved"
           [ "$moved" = '308 https://www.tnn-ci.example/news' ]
@@ -144,10 +145,14 @@ jobs:
     name: measure against main
     if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     services: *services
     env:
       STAFF_AUTH_MODE: legacy
+      # Made up: image addresses are only signed, never opened.
+      CLOUDINARY_CLOUD_NAME: ci-only
+      CLOUDINARY_API_KEY: '123456789012345'
+      CLOUDINARY_API_SECRET: ci-only-secret-not-used-anywhere
     steps:
       - uses: actions/checkout@v4
         with: { path: after }
@@ -182,6 +187,7 @@ jobs:
           port=3201
           for d in before after; do
             db=postgres://ci:ci-only@localhost:5432/$d
+            psql "$db" -v ON_ERROR_STOP=1 -f after/tests/perf/media.sql
             (cd $d && DATABASE_URL=$db NEXT_PUBLIC_SITE_URL=http://localhost:$port exec node node_modules/next/dist/bin/next start -p $port > ../server-$d.log 2>&1) & 
             for _ in $(seq 60); do curl -sf http://localhost:$port/api/health > /dev/null && break; sleep 1; done
             pid=$(ss -ltnp "sport = :$port" | grep -oP 'pid=\K\d+' | head -1)

@@ -139,8 +139,8 @@ let derived: { stamp: string; data: Promise<Dataset> } | null = null;
 
 async function loadDataset(): Promise<Dataset> {
   if (!hasDatabase()) return { en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null };
-  // The stamp is read from the database on every render, so a write on any instance is seen at once; only cleaning and
-  // sorting the same stories again is skipped.
+  // The stamp changes with every write, so a publish is seen at once; cleaning and sorting the same stories again is
+  // skipped, and so is the database while no write has been announced (see `recordsStamp`).
   const stamp = await recordsStamp();
   const known = derived;
   if (known?.stamp === stamp) {

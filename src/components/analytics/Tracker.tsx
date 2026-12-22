@@ -58,12 +58,14 @@ export function Tracker() {
     };
     for (const type of ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart'] as const) addEventListener(type, active, { passive: true });
     document.addEventListener('visibilitychange', hide);
-    addEventListener('pagehide', () => flush(true));
+    const leave = () => flush(true);
+    addEventListener('pagehide', leave);
     document.addEventListener('click', click, true);
     return () => {
       window.clearInterval(tick);
       for (const type of ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart'] as const) removeEventListener(type, active);
       document.removeEventListener('visibilitychange', hide);
+      removeEventListener('pagehide', leave);
       document.removeEventListener('click', click, true);
     };
   }, []);

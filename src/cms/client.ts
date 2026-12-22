@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Payload } from 'payload';
+import { announceChange } from './changeSignal';
 
 /** The site runs on bundled demo data until both variables are configured. */
 export function hasDatabase(): boolean {
@@ -44,6 +45,8 @@ export async function withWriteLock<T>(work: () => Promise<T>): Promise<T> {
     await session!.db.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`);
     const result = await transaction.run(id, work);
     await cms.db.commitTransaction(id);
+    // Committed: whatever any process read while the transaction was open is out of date.
+    announceChange();
     return result;
   } catch (error) {
     await cms.db.rollbackTransaction(id);

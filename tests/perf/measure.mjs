@@ -32,7 +32,7 @@ async function scenario(name, work) {
   const extra = (await work()) ?? {};
   await sleep(500); // background regeneration
   const [queries, rows] = sql("select coalesce(sum(calls),0), coalesce(sum(rows),0) from pg_stat_statements where query ilike '%records%'").split('|').map(Number);
-  result[name] = { cpuMs: cpuMs() - before.cpu, wallMs: Date.now() - before.t - 500, recordQueries: queries, recordRows: rows, filesWritten: stored() - before.files, ...extra };
+  result[name] = { cpuMs: cpuMs() - before.cpu, wallMs: Date.now() - before.t - 500, recordQueries: queries, recordRows: rows, filesWritten: stored() - before.files, rssMb: rssMb(), ...extra };
   console.log(name, JSON.stringify(result[name]));
 }
 const get = async (path, headers = {}) => {
@@ -40,6 +40,25 @@ const get = async (path, headers = {}) => {
   const body = await res.arrayBuffer();
   return { status: res.status, cache: res.headers.get('x-nextjs-cache'), bytes: body.byteLength, type: res.headers.get('content-type'), text: () => Buffer.from(body).toString() };
 };
+
+/** Milliseconds at the middle and the slow end of a list of durations. */
+const spread = (list) => {
+  const s = [...list].sort((a, b) => a - b);
+  const at = (p) => Math.round(s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)] * 10) / 10;
+  return { p50: at(0.5), p95: at(0.95), p99: at(0.99) };
+};
+/** The same address `times` times, one after the other; `gap` keeps requests from sharing one database check. */
+async function repeat(path, times, gap = 0) {
+  const ms = []; let bytes = 0; const status = {};
+  for (let i = 0; i < times; i += 1) {
+    const t = performance.now();
+    const r = await get(path);
+    ms.push(performance.now() - t);
+    bytes = r.bytes; status[r.status] = (status[r.status] ?? 0) + 1;
+    if (gap) await sleep(gap);
+  }
+  return { requests: times, status, bytes, ms: spread(ms) };
+}
 
 const xml = (await get('/sitemap.xml')).text();
 const articles = [...xml.matchAll(/<loc>https?:\/\/[^/<]+([^<]*\/news\/[^<]+)<\/loc>/g)].map((m) => m[1]);
@@ -52,6 +71,12 @@ await scenario('articlesCached', async () => {
   return { requests: 400, cache: hits };
 });
 await scenario('searches', async () => { for (let i = 0; i < 60; i += 1) await get(`/search?q=${['dhaka', 'budget', 'cricket', 'bank'][i % 4]}`); return { requests: 60 }; });
+for (const [name, path] of [['homepageEn', '/'], ['homepageBn', '/bn'], ['category', '/news'], ['articleEn', articles[0]], ['articleBn', `/bn${articles[0]}`]]) {
+  await get(path);
+  await scenario(`${name}Warm`, () => repeat(path, 200));
+}
+await scenario('searchesSpaced', () => repeat('/search?q=dhaka', 40, 300));
+await scenario('imageAddressesSpaced', () => repeat('/img/cl-00000000-0000-4000-8000-000000000001/w640', 40, 300));
 await scenario('unknownUrls', async () => {
   const status = {};
   for (let i = 0; i < 100; i += 1) for (const p of [`/scan-${i}`, `/probe-${i}.php`]) { const r = await get(p); status[r.status] = (status[r.status] ?? 0) + 1; }
@@ -61,17 +86,18 @@ await scenario('unknownUrls', async () => {
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH });
 await scenario('homepageVisit', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  let requests = 0; let prefetches = 0; let bytes = 0;
-  page.on('request', (r) => { if (r.url().startsWith(base)) { requests += 1; if (r.headers()['next-router-prefetch']) prefetches += 1; } });
+  let requests = 0; let prefetches = 0; let bytes = 0; const kinds = {}; const seen = new Set(); let repeated = 0;
+  page.on('request', (r) => { if (r.url().startsWith(base)) { requests += 1; kinds[r.resourceType()] = (kinds[r.resourceType()] ?? 0) + 1; if (seen.has(r.url())) repeated += 1; seen.add(r.url()); if (r.headers()['next-router-prefetch']) prefetches += 1; } });
   page.on('requestfinished', async (r) => { if (r.url().startsWith(base)) bytes += (await r.sizes().catch(() => null))?.responseBodySize ?? 0; });
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } });
   await page.waitForLoadState('networkidle');
   await sleep(1500);
   await page.close();
-  return { requests, prefetches, kilobytes: Math.round(bytes / 1024) };
+  return { requests, prefetches, kinds, repeated, kilobytes: Math.round(bytes / 1024) };
 });
 
+let signedIn;
 await scenario('draftSaves', async () => {
   const page = await browser.newPage();
   await page.goto(base + ADMIN);
@@ -97,8 +123,30 @@ await scenario('draftSaves', async () => {
     for (const p of pages) if ((await get(p)).cache !== 'HIT') rendered += 1;
   }
   await call('deleteArticle', [id]);
-  await page.close();
+  signedIn = { page, call, story };
   return { saves: 5, pageViews: pages.length * 5, viewsNotFromCache: rendered };
+});
+await scenario('dashboard', async () => {
+  const ms = [];
+  for (let i = 0; i < 20; i += 1) { const t = performance.now(); await signedIn.call('getDashboard', []); ms.push(performance.now() - t); }
+  return { requests: 20, ms: spread(ms) };
+});
+await scenario('publishAndUnpublish', async () => {
+  const id = `perfpub${Date.now()}`;
+  const seen = [];
+  const story = structuredClone(signedIn.story);
+  Object.assign(story, { id }); Object.assign(story.versions.en, { headline: `Perf ${id}` }); story.versions.en.seo.slug = id;
+  await signedIn.call('saveArticle', [story, 'perf']);
+  for (let i = 0; i < 5; i += 1) {
+    for (const [status, wanted] of [['published', true], ['draft', false]]) {
+      await signedIn.call('setVersionStatus', [id, 'en', status]);
+      const t = performance.now();
+      while ((await get('/news')).text().includes(`Perf ${id}`) !== wanted) { if (performance.now() - t > 20_000) throw new Error(`Still not ${status}`); await sleep(20); }
+      seen.push(performance.now() - t);
+    }
+  }
+  await signedIn.call('deleteArticle', [id]);
+  return { changes: 10, msUntilReadersSeeIt: spread(seen) };
 });
 await browser.close();
 
@@ -110,6 +158,14 @@ await scenario('twoMinutesOfTraffic', async () => {
   }
   return { pageViews: views, viewsNotFromCache: stale };
 });
+
+// One visitor, bot or monitor that asks for the homepage every 30 seconds, as seen in production.
+await scenario('tenMinutesOfPolling', async () => {
+  let requests = 0;
+  for (const end = Date.now() + 630_000; Date.now() < end; await sleep(30_000)) { await get('/'); requests += 1; }
+  return { requests };
+});
+await scenario('oneIdleMinute', async () => { await sleep(60_000); });
 
 await scenario('imageOptimizer', async () => {
   const html = (await get('/')).text();

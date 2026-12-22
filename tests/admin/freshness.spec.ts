@@ -89,6 +89,28 @@ test('only writes readers can see expire public pages; every kind of change reac
   }
 });
 
+test('a second server process on the same disk sees a publish at once', async ({ page, playwright }, info) => {
+  const second = process.env.SECOND_BASE_URL;
+  test.skip(!second || info.project.name !== 'desktop', 'Needs a second server started beside the first');
+  await signIn(page);
+  const other = await playwright.request.newContext({ baseURL: second });
+  const id = `qs${Date.now()}`;
+  // Search is rendered for every request, so it shows what that process knows, not a stored page.
+  const found = async () => (await (await other.get(`/search?q=${id}`)).text()).includes(`QA fresh ${id}`);
+  try {
+    expect(await found()).toBe(false);
+    await api(page.request, 'saveArticle', [draft(id), 'QA']);
+    expect(await found(), 'drafts stay private').toBe(false);
+    await api(page.request, 'setVersionStatus', [id, 'en', 'published']);
+    expect(await found(), 'published').toBe(true);
+    await api(page.request, 'setVersionStatus', [id, 'en', 'draft']);
+    expect(await found(), 'unpublished').toBe(false);
+  } finally {
+    await page.request.post(`${ADMIN}/api/content`, { data: { method: 'deleteArticle', args: [id] }, headers: { origin } });
+    await other.dispose();
+  }
+});
+
 test('links are prefetched when pointed at, not when they scroll into view', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Needs a pointer');
   const prefetches: string[] = [];

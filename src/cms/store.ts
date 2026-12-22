@@ -1,6 +1,7 @@
 import type { MockDatabase } from '@/admin/data/seed';
 import { PLACEMENTS } from '@/admin/data/seed';
 import type { ActivityEntry, AdminArticle, AdminCategory, AdminTag, Campaign, HomepageConfig, MediaAsset, SiteSettings } from '@/admin/types';
+import { announceChange, changeToken, trustMs } from './changeSignal';
 import { getCms, txReq, withWriteLock } from './client';
 
 /**
@@ -49,10 +50,10 @@ export function snapshot(db: MockDatabase): Map<string, string> {
 }
 
 /*
- * Database transfer budget: outside a write transaction, list reads are served from this instance's memory while
- * the `records` table is unchanged. "Unchanged" is checked against the database on every read with one tiny query
- * (row count and newest `updated_at`), so a publish on any instance is seen at once; only the full rows are skipped.
- * Writes always read fresh inside their transaction.
+ * Database budget: outside a write transaction, list reads are served from this instance's memory while the `records`
+ * table is unchanged. "Unchanged" means no write has been announced since the last check (`changeSignal.ts`), or, where
+ * writes cannot be announced, one tiny query on every read (row count and newest `updated_at`). Either way a publish
+ * is seen at once. Writes always read fresh inside their transaction.
  *
  * Kept on `globalThis` because the build gives pages and API routes their own copy of this module: a write in the
  * newsroom API must also reset what the public pages remember.
@@ -61,7 +62,7 @@ type CachedRows = { key: string; data: unknown }[];
 interface RecordsCache {
   rows: Map<string, Promise<CachedRows>>;
   stamp: string;
-  memo: { at: number; value: Promise<string> } | null;
+  memo: { at: number; token: string | null; value: Promise<string> } | null;
 }
 const cache = ((globalThis as unknown as { __tnnRecords?: RecordsCache }).__tnnRecords ??= { rows: new Map(), stamp: '', memo: null });
 
@@ -69,12 +70,16 @@ const cache = ((globalThis as unknown as { __tnnRecords?: RecordsCache }).__tnnR
 export function forgetCache() {
   cache.rows.clear();
   cache.memo = null;
+  announceChange();
 }
 
 /** Changes whenever any record is added, changed or removed. */
 export async function recordsStamp(): Promise<string> {
-  // One check serves the parallel reads of a single request.
-  if (cache.memo && Date.now() - cache.memo.at < 250) return cache.memo.value;
+  // Read before the query below: a write that commits after this line changes the token, so its result is not trusted.
+  const token = changeToken();
+  const known = cache.memo;
+  // Without a token, one check still serves the parallel reads of a single request.
+  if (known && known.token === token && Date.now() - known.at < (token ? trustMs() : 250)) return known.value;
   const value = (async () => {
     const cms = await getCms();
     const { sql } = await import('@payloadcms/db-postgres');
@@ -82,7 +87,7 @@ export async function recordsStamp(): Promise<string> {
     const { rows } = await db.drizzle.execute(sql`select count(*) || ':' || coalesce(max(updated_at)::text, '') as stamp from ${db.tables.records}`);
     return rows[0]!.stamp;
   })();
-  const memo = { at: Date.now(), value };
+  const memo = { at: Date.now(), token, value };
   cache.memo = memo;
   value.catch(() => { if (cache.memo === memo) cache.memo = null; });
   return value;
@@ -136,12 +141,15 @@ export async function writeRow(key: string, kind: string, data: unknown, positio
   const found = existing.docs[0];
   if (found) await cms.update({ collection: 'records', id: found.id, data: { data: data as Record<string, unknown> }, depth: 0, ...txReq() });
   else await cms.create({ collection: 'records', data: { key, kind, position, data: data as Record<string, unknown> }, depth: 0, ...txReq() });
+  // Outside a transaction the write is visible from here on; inside one, `withWriteLock` announces the commit.
+  forgetCache();
 }
 
 export async function deleteRow(key: string): Promise<void> {
   forgetCache();
   const cms = await getCms();
   await cms.delete({ collection: 'records', where: { key: { equals: key } }, depth: 0, ...txReq() });
+  forgetCache();
 }
 
 /** A version whose scheduled time has arrived counts as published. */

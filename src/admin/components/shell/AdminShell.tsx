@@ -198,6 +198,8 @@ function SessionWarning() {
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
+      // A tab in the background asks nothing: each question keeps the database awake. It asks as soon as it is seen again.
+      if (document.hidden) return;
       try {
         const res = await fetch(href('/api/auth/session'), { credentials: 'same-origin', cache: 'no-store' });
         if (!cancelled && res.status === 401) setSessionExpired();
@@ -208,7 +210,13 @@ function SessionWarning() {
     const t = setInterval(check, 60_000);
     const onFocus = () => void check();
     window.addEventListener('focus', onFocus);
-    return () => { cancelled = true; clearInterval(t); window.removeEventListener('focus', onFocus); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, [href, setSessionExpired]);
 
   useEffect(() => {
