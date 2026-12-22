@@ -18,6 +18,8 @@ const site = (() => {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // A build starts one process per core: 47 on Hostinger, whose plan allows 120 for all its sites together.
+  ...(process.env.TNN_DEPLOY_ENV ? { experimental: { cpus: 4 } } : {}),
   // Native Argon2id binding: loaded from node_modules at runtime instead of being bundled.
   serverExternalPackages: ['@node-rs/argon2'],
   env: {

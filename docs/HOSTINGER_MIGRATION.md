@@ -136,3 +136,23 @@ The Hostinger plan runs in the USA (Massachusetts); the Neon databases are in Si
 English and Bangla follow the same rules, and none of this needs a redeploy. Pages also refresh every 5 minutes as a safety net. Newsroom pages, drafts and account pages are always sent with `no-store`.
 
 If the bare domain and the www domain are set up as two sites, each has its own process and page cache. Attach both to one site, so the bare domain only redirects.
+
+## 9. Status on 22 December 2026
+
+**Verdict: ready with conditions.** Staging runs the migration branch correctly on Hostinger. Production still runs on Vercel and nothing about it was changed.
+
+Conditions before the domain moves:
+
+1. The owner approves merging the migration branch into `main`. `main` alone would run, but without the build checks, the visitor-address handling and the lower resource use.
+2. The owner enters the existing production values in hPanel, including the original `STAFF_KEY_PEPPER` and `MFA_ENCRYPTION_KEY`.
+3. The owner signs in with a staff account and authenticator on the new production site's temporary address. Staging uses shared keys, so this path has not run on Hostinger yet.
+4. The owner approves the DNS change.
+
+Staging changes made in hPanel: added `TNN_ADMIN_PATH`, `TNN_DEPLOY_ENV` and `UV_THREADPOOL_SIZE`; the owner added the three Cloudinary variables; the branch changed from `main` to the migration branch. Auto-deployment is on, so every push to that branch redeploys staging. After the merge, set the branch back to `main`.
+
+Known and accepted:
+
+- The server is in the USA and the database in Singapore (section 7).
+- `NEXT_PUBLIC_SITE_URL` on staging is still the production address, so its canonical links point there. Staging is `noindex`.
+- A page being rendered at the exact moment of a publish can keep the previous version until the next refresh, at most 5 minutes.
+- Staging's preview database still holds older test stories, visible on its homepage.
