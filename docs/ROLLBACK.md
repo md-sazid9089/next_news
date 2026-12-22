@@ -5,14 +5,24 @@ The database is shared by the old and the new host and no migration is part of t
 ## A bad deployment on Hostinger
 
 1. A failed build changes nothing: the previous deployment stays online. Read the build log under Deployments; the preflight lines name the variable or migration at fault.
-2. A deployment that built but misbehaves: in hPanel, open Deployments and redeploy the last good commit, or revert the commit on the deployed branch and let it deploy.
+2. A deployment that built but misbehaves: in hPanel, open Deployments, press **Roll back**, and choose the last good deployment. It takes effect in seconds and clears the CDN cache. Then revert the commit on the deployed branch, or the next push brings the fault back.
 3. A wrong variable: hPanel keeps no history. Restore the value from the password manager, then redeploy.
+
+Rehearsed on staging on 22 December 2026: rolled back one deployment and forward again. Each switch was in place within 10 seconds, and all 55 health requests sent during it answered 200, the slowest in 3.4 seconds.
+
+A rollback restores code, not variables or data. The first production deployment has nothing earlier to return to; until a second one exists, deploy commit `44252e4` again.
 
 Before each change, note the deployed commit and the names of the variables.
 
 ## Staging, as it was before this work
 
 Branch `main`, commit `b85e9ec`, Node 22.x, root `./`, automatic deployment on, seven variables. To return: select `main` again, remove `TNN_DEPLOY_ENV`, redeploy. `TNN_ADMIN_PATH` can stay.
+
+## Production data
+
+- **Restore point in Neon:** use the project's point-in-time restore. The length of its history has to be confirmed in the Neon console.
+- **Independent copy:** a read-only copy of all 24 tables (580 rows) was taken on 22 December 2026 into `.backups/` on the owner's computer, outside Git. It holds account data, so never share it. Its checksums were verified, and the 12 content and statistics tables were loaded into temporary tables on the preview project and came back identical. The sign-in tables were not loaded anywhere.
+- Never restore over the live branch first. Restore into a new Neon branch, check it, then point `DATABASE_URL` at it.
 
 ## Production after the domain has moved
 
