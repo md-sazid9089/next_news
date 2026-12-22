@@ -15,7 +15,16 @@ Commit `53c9c48`: [CI](https://github.com/md-sazid9089/next_news/actions/runs/51
 
 The CI workflow (types, lint, unit tests, migrations, database integration) passed. It also covers the 11 new unit tests for the environment rules.
 
-Skipped tests are not passes. They are: shared-key tests in staff mode; four photo tests that need a Cloudinary account, which the test server does not have; the owner-recovery drill, which stays manual; and tests that run once, on desktop, instead of again on mobile. The direct photo upload was checked by hand on staging instead (below). Cropping and the image usage panel were not retested.
+Skipped tests are not passes. The 20 are:
+
+| Skipped | Count | Covered elsewhere |
+|---|---:|---|
+| Shared-key sign-in tests in the staff suite | 4 | The shared-key suite runs them |
+| Photo tests that need a Cloudinary account | 3 | Upload, privacy and deletion were checked on staging. **Cropping, focal point and the usage panel were not retested** |
+| Owner-recovery drill | 1 | Manual by design; last run 12 December 2026 |
+| Tests that run on desktop only, not repeated on mobile | 12 | The desktop run passed |
+
+Gaps that matter for production: staff sign-in with an authenticator and real email delivery have not run on Hostinger.
 
 ## Failures on the way, and what they were
 
