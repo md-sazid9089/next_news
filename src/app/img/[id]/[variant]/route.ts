@@ -16,7 +16,7 @@ async function published(id: string): Promise<boolean> {
   return false;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string; variant: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string; variant: string }> }) {
   const { id, variant } = await params;
-  return imageRedirect(id, variant, () => published(id), 'public');
+  return imageRedirect(id, variant, () => published(id), 'public', false, request.headers.get('if-none-match'));
 }

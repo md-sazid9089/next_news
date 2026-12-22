@@ -156,8 +156,25 @@ export function applySchedule(article: AdminArticle, now = Date.now()): AdminArt
   return article;
 }
 
+/** Everything `loadDatabase` needs in two queries: inside a transaction all reads share one connection and wait for each other. */
+async function loadInTransaction() {
+  const cms = await getCms();
+  const kinds = ['article', 'media', 'category', 'tag', 'campaign', 'doc'] as const;
+  const result = await cms.find({
+    collection: 'records', where: { kind: { in: [...kinds] } }, sort: 'position', depth: 0, ...txReq(), limit: 0, pagination: false,
+    select: { key: true, kind: true, data: true },
+  });
+  const rows = result.docs as unknown as Row[];
+  const of = (kind: Kind): CachedRows => rows.filter((r) => r.kind === kind);
+  const doc = <T,>(name: string) => (rows.find((r) => r.key === `doc:${name}`)?.data as T) ?? null;
+  return [
+    of('article'), of('media'), of('category'), of('tag'), of('campaign'), await findRows('activity', ACTIVITY_LIMIT),
+    doc<HomepageConfig>('homepage'), doc<SiteSettings>('settings'),
+  ] as const;
+}
+
 export async function loadDatabase(): Promise<MockDatabase> {
-  const [articles, media, categories, tags, campaigns, activity, homepage, settings] = await Promise.all([
+  const [articles, media, categories, tags, campaigns, activity, homepage, settings] = txReq().req ? await loadInTransaction() : await Promise.all([
     findRows('article'),
     findRows('media'),
     findRows('category'),
@@ -185,14 +202,48 @@ export async function loadDatabase(): Promise<MockDatabase> {
 export async function persist(before: Map<string, string>, db: MockDatabase): Promise<void> {
   const rows = rowsOf(db);
   const keys = new Set(rows.map((r) => r.key));
-  for (const row of rows) {
-    const previous = before.get(row.key);
-    if (previous === JSON.stringify(row.data)) continue;
-    // New records sort first when inserted at the head of their list, last otherwise.
-    const position = row.position === 0 ? -Date.now() : Date.now();
-    await writeRow(row.key, row.kind, row.data, position);
+  // New records sort first when inserted at the head of their list, last otherwise.
+  const changed = rows
+    .filter((row) => before.get(row.key) !== JSON.stringify(row.data))
+    .map((row) => ({ ...row, position: row.position === 0 ? -Date.now() : Date.now() }));
+  await writeRows(changed);
+  await deleteRows([...before.keys()].filter((key) => !keys.has(key)));
+}
+
+interface TransactionDb {
+  insert(table: unknown): { values(rows: unknown[]): { onConflictDoUpdate(config: unknown): Promise<unknown> } };
+  execute(query: unknown): Promise<unknown>;
+}
+
+/** The open write transaction. Batches below belong to it, so they land together with the rest of the change or not at all. */
+async function openTransaction() {
+  const id = txReq().req?.transactionID;
+  if (!id) throw new Error('Batched writes need withWriteLock.');
+  const adapter = (await getCms()).db as unknown as { tables: { records: Record<string, never> }; sessions: Record<string, { db: TransactionDb }> };
+  return { db: adapter.sessions[id]!.db, records: adapter.tables.records };
+}
+
+/** Adds or changes many records with one statement per 50. Like `writeRow`, a record that exists keeps its position. */
+export async function writeRows(rows: Row[]): Promise<void> {
+  if (!rows.length) return;
+  forgetCache();
+  const { db, records } = await openTransaction();
+  const { sql } = await import('@payloadcms/db-postgres');
+  // This server's clock, as Payload uses: the transaction's own now() could be older than another writer's last change.
+  const at = new Date().toISOString();
+  for (let i = 0; i < rows.length; i += 50) {
+    await db.insert(records)
+      .values(rows.slice(i, i + 50).map((r) => ({ key: r.key, kind: r.kind, position: r.position, data: r.data, updatedAt: at, createdAt: at })))
+      .onConflictDoUpdate({ target: records.key, set: { data: sql`excluded.data`, updatedAt: at } });
   }
-  for (const key of before.keys()) if (!keys.has(key)) await deleteRow(key);
+}
+
+async function deleteRows(keys: string[]): Promise<void> {
+  if (!keys.length) return;
+  forgetCache();
+  const { db, records } = await openTransaction();
+  const { sql } = await import('@payloadcms/db-postgres');
+  await db.execute(sql`delete from ${records} where ${records.key} in (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})`);
 }
 
 export function seedDatabase(db: MockDatabase): Promise<boolean> {

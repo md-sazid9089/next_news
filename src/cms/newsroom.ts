@@ -8,7 +8,7 @@ import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
 import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle, type Role } from '@/staff/rbac';
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
-import { findRows, forgetCache, loadDatabase, persist, snapshot, writeRow } from './store';
+import { findRows, forgetCache, loadDatabase, persist, snapshot, writeRow, writeRows } from './store';
 import { publicChange } from './publicView';
 import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
 import { analyticsReport, campaignTotals, toSummary } from '@/analytics/server';
@@ -277,7 +277,7 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   await persist(before, db);
   // Readers see the published homepage layout only, so a layout draft changes nothing for them.
   if (effects) effects.publicChange = publicChange(before, snapshot(db)) || (method === 'saveHomepage' && input[1] === true);
-  for (const revision of revisions) await writeRow(revision.key, 'revision', revision, -Date.now());
+  await writeRows(revisions.map((revision) => ({ key: revision.key, kind: 'revision', position: -Date.now(), data: revision })));
   if (method === 'saveArticle') await notifyBreakingRequest(before, input[0] as AdminArticle, actor);
   if (method === 'setVersionStatus') await notifyStatus(db, input, actor);
   // The public site reads the last *published* layout, so drafts stay private.
