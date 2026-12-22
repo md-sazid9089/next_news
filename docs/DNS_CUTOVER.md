@@ -1,6 +1,13 @@
 # DNS cutover plan for nextnews.online
 
-Prepared 22 December 2026. **Nothing here has been applied.** Each change needs the owner's approval.
+**Done on 22 December 2026 at 23:10 Dhaka time, approved and entered by the owner.** What happened:
+
+- The owner added Hostinger's ownership TXT record on `@` and changed the two records below. The domain was then connected in hPanel, and the certificate was active within minutes.
+- Hostinger then changed the public answers itself: `www` is now a CNAME to `www.nextnews.online.cdn.hstgr.net`, and `@` answers with Hostinger CDN addresses. Do not set them back to `82.29.157.159`.
+- All email records and the Google verification record are unchanged.
+- The temporary address of the production site stopped working.
+
+The plan as it was prepared:
 
 ## Before anything else
 

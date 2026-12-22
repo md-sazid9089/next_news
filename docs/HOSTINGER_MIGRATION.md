@@ -139,9 +139,9 @@ If the bare domain and the www domain are set up as two sites, each has its own 
 
 ## 9. Status on 22 December 2026
 
-**Verdict: GO for the domain move, once the owner has settled the server location and approved the DNS change.** The branch is merged into `main` (`44252e4`) and a separate production site runs it on Hostinger with the existing production database. The domain still points at Vercel, which answers every address with 402 `DEPLOYMENT_DISABLED`, so the public site is offline until the domain moves.
+**Live.** `https://www.nextnews.online` has run on Hostinger since 22 December 2026, 23:10 Dhaka time, on `main` (`44252e4`) with the existing production database. The move to a Singapore server is postponed; the server is still in the USA.
 
-Checked on the production site's temporary address without changing any content:
+Checked on the temporary address before the move, without changing any content:
 
 - Strict preflight passed in the build. No server errors in the access log.
 - All 345 sitemap pages answer 200 with the right canonical address and `noindex`. All 32 images used on the homepage and the 172 article pages linked from it load. Search, old-link redirects and hidden admin addresses behave as before.
@@ -151,7 +151,7 @@ Checked on the production site's temporary address without changing any content:
 
 Still open:
 
-1. Server location (section 7). A transfer changes the address, so decide before DNS.
+1. Server location (section 7), postponed by the owner. Hostinger stops an app after 5 minutes without visitors; the next visitor waits about 2 seconds longer.
 2. Email is off until `RESEND_API_KEY` is added and `EMAIL_TRANSPORT=resend` is set. Password resets, invitations and security notices do not work before that.
 3. Uploading a photo and publishing were tested on staging only, not in production.
 4. The Neon history length has not been confirmed in the Neon console.
