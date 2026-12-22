@@ -11,7 +11,7 @@ The domain is registered with Hostinger and its zone is served by Hostinger (`he
 
 ## Backup of the current public records
 
-Read from public DNS on 22 December 2026. Public DNS cannot list a zone, so **export or screenshot the full zone in hPanel before the change**; that copy is the real backup.
+Read on 22 December 2026 from the owner's screenshot of the zone in hPanel (7 records) and confirmed against public DNS. The name servers come from public DNS. Take a new copy just before the change.
 
 | Name | Type | Value | TTL | At cutover |
 |---|---|---|---:|---|
@@ -19,6 +19,7 @@ Read from public DNS on 22 December 2026. Public DNS cannot list a zone, so **ex
 | `www` | CNAME | `1295d815821d8405.vercel-dns-013.com` | 300 | **Replace** |
 | `@` | TXT | `google-site-verification=uTP8u6S8BHMkdJOYV_43r_7xe5pfjH1U76ifM3NvXKI` | 3600 | Keep |
 | `send.auth` | CNAME | `send.forge.rmta.net` | 3600 | Keep (email, SPF and bounces) |
+| `rsend.auth` | CNAME | `rsend-apne1.forge.rmta.net` | 3600 | Keep (email, SPF and bounces) |
 | `resend._domainkey.auth` | TXT | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDKDXXFXIGw31eSovDmVu1ytXKCAQxkZ7M9vun/GdwEdufaYu3Okr4/aPyIyvVFIRxPNwPUdwAGGNB0+6UeeiA2YBi0iVxbsl8CeuaKQtKlk2O8RXcClnRHgCDV62AKpBnacKwe6HS8aPj8C6LYANZexBVZLYBpH4Czk3SFukDbCwIDAQAB` | 14400 | Keep (email, DKIM) |
 | `_dmarc.auth` | TXT | `v=DMARC1; p=none;` | 14400 | Keep |
 | `@` | NS | `hermes.dns-parking.com`, `artemis.dns-parking.com` | 21600 | Keep |
@@ -38,7 +39,7 @@ No MX, AAAA or CAA record was found on the bare domain, and no DMARC record.
 
 1. Decide the server location first. A transfer changes the address, locks the panel for up to 4 hours, and the temporary addresses stop working ([Hostinger](https://support.hostinger.com/en/articles/5577027-how-to-transfer-your-hosting-plan-to-a-different-server)).
 2. Export the zone. Prove ownership with the TXT record.
-3. Connect `www.nextnews.online` and `nextnews.online` to the production site, both to the same site. If hPanel offers to change nameservers or replace the zone, decline.
+3. In the production site, open Domains, press **Connect domain** and enter `nextnews.online`; check that `www` is served by the same site. hPanel says the temporary address works until a domain is connected, so finish every check that needs it first. If hPanel offers to change nameservers or replace the zone, decline.
 4. Change the two records.
 5. Wait for the certificate, then run the checks in [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md).
 

@@ -21,7 +21,7 @@ Branch `main`, commit `b85e9ec`, Node 22.x, root `./`, automatic deployment on, 
 ## Production data
 
 - **Restore point in Neon:** use the project's point-in-time restore. The length of its history has to be confirmed in the Neon console.
-- **Independent copy:** a read-only copy of all 24 tables (580 rows) was taken on 22 December 2026 into `.backups/` on the owner's computer, outside Git. It holds account data, so never share it. Its checksums were verified, and the 12 content and statistics tables were loaded into temporary tables on the preview project and came back identical. The sign-in tables were not loaded anywhere.
+- **Independent copy:** a read-only copy of all 24 tables (580 rows) was taken on 22 December 2026 into `.backups/` on the owner's computer, outside Git. It holds account data, so never share it. Its checksums were verified. On the same day the whole copy was restored into an empty in-memory Postgres on the owner's computer: all five migrations ran, all 24 tables loaded with their constraints active (13 of 13 foreign keys of the sign-in tables valid), and the contents were identical (`public.records` in a different row order). The stored authenticator secrets of the three enrolled staff opened with the production `MFA_ENCRYPTION_KEY`, so the copy is usable only together with that key and `STAFF_KEY_PEPPER`. Keep both in the password manager.
 - Never restore over the live branch first. Restore into a new Neon branch, check it, then point `DATABASE_URL` at it.
 
 ## Production after the domain has moved
