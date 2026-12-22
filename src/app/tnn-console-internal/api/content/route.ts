@@ -7,7 +7,6 @@ import { adminBasePath } from '@/admin/server/config';
 import { sameOrigin } from '@/admin/server/request';
 import { hasDatabase } from '@/cms/client';
 import { isMethod, runNewsroom, uploadMedia, type NewsroomActor, type WriteEffects } from '@/cms/newsroom';
-import { clearContentCache } from '@/lib/content';
 import { allowed, requestPrincipal, type Principal } from '@/staff/principal';
 import { MAX_IMAGE_BYTES, cloudinaryConfig, maxImageMessage, uploadTicket, usage } from '@/lib/cloudinary';
 import { isImageMime } from '@/lib/imageSignature';
@@ -30,7 +29,6 @@ const fail = (error: string, code: AdminServiceError['code'], status = STATUS[co
  * rendered again only when next visited. Called only for writes that readers can see (`WriteEffects`).
  */
 function publish() {
-  clearContentCache();
   revalidatePath('/[locale]', 'layout');
   revalidatePath('/sitemap.xml');
   revalidatePath('/news-sitemap.xml');

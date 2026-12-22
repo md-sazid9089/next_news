@@ -37,3 +37,7 @@ references/screenshots/after/
 
 # One-time owner activation files (Staff Access Key, activation link): never commit
 owner-*.txt
+
+# Placeholder-only templates for the hosting panel
+!.env.hostinger.preview.example
+!.env.hostinger.production.example

@@ -3,7 +3,7 @@
  * homepage layout from the database, or the bundled demo data when none is set up.
  */
 import { cache } from 'react';
-import { applySchedule, findRows, forgetCache, recordsStamp, sharedDoc } from '@/cms/store';
+import { applySchedule, findRows, recordsStamp, sharedDoc } from '@/cms/store';
 import { sanitizeHtml } from '@/cms/sanitize';
 import { readerBodyHtml } from '@/lib/bodyHtml';
 import { hasDatabase } from '@/cms/client';
@@ -136,11 +136,6 @@ async function loadFromDatabase(): Promise<Dataset> {
 
 /** The stories as readers see them, kept while no record has changed and no scheduled moment has passed. */
 let derived: { stamp: string; data: Promise<Dataset> } | null = null;
-
-export function clearContentCache() {
-  derived = null;
-  forgetCache();
-}
 
 async function loadDataset(): Promise<Dataset> {
   if (!hasDatabase()) return { en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null };

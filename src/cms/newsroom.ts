@@ -8,7 +8,7 @@ import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
 import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle, type Role } from '@/staff/rbac';
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
-import { findRows, loadDatabase, persist, snapshot, writeRow } from './store';
+import { findRows, forgetCache, loadDatabase, persist, snapshot, writeRow } from './store';
 import { publicChange } from './publicView';
 import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
 import { analyticsReport, campaignTotals, toSummary } from '@/analytics/server';
@@ -389,7 +389,11 @@ export async function runNewsroom(method: Method, args: unknown[], actor: Newsro
   if (method === 'listNotifications') return listNotifications(actor);
   const input = checkArgs(method, args);
   const m = method as ServiceMethod;
-  return isWrite(m) ? withWriteLock(() => run(m, input, actor, effects)) : run(m, input, actor);
+  if (!isWrite(m)) return run(m, input, actor);
+  const result = await withWriteLock(() => run(m, input, actor, effects));
+  // Committed: anything read while the transaction was open is out of date.
+  forgetCache();
+  return result;
 }
 
 const FILE_TYPES: Record<string, { ext: string; kind: 'image' | 'video'; matches: (b: Buffer) => boolean }> = {
