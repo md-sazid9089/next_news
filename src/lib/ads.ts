@@ -4,12 +4,12 @@ import { selectVideo } from './videoAds';
  * through the newsroom (Cloudinary `/img/` path); otherwise the bundled house creative stays. A new placement (for
  * example a centred pop-up) only needs an entry here and a component that renders its slot.
  */
-import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import type { Campaign } from '@/admin/types';
 import { hasDatabase } from '@/cms/client';
-import { findRows } from '@/cms/store';
+import { sharedRows } from '@/cms/store';
 import { ads as house } from '@/data/advertisements';
+import { expireAt } from '@/lib/pageTtl';
 import type { Advertisement } from '@/types/article';
 
 export type AdSlot = keyof typeof house | 'articleRail';
@@ -49,12 +49,18 @@ export function fillSlots(campaigns: Campaign[], now: number): AdSlots {
   return slots;
 }
 
-const load = unstable_cache(async () => (await findRows('campaign')).map((r) => r.data as Campaign), ['tnn-campaigns'], { revalidate: 60 });
+/** The next moment a campaign starts or ends, when pages showing it must be rendered again. */
+export function nextCampaignChange(list: Campaign[], now: number): number | undefined {
+  const times = list.filter((c) => !c.paused).flatMap((c) => [Date.parse(c.startsAt), Date.parse(c.endsAt)]).filter((t) => t > now);
+  return times.length ? Math.min(...times) : undefined;
+}
 
 export const getCampaigns = cache(async (): Promise<Campaign[]> => {
   if (!hasDatabase()) return [];
   try {
-    return await load();
+    const list = (await sharedRows('campaign')).map((r) => r.data as Campaign);
+    await expireAt(nextCampaignChange(list, Date.now()));
+    return list;
   } catch {
     return [];
   }

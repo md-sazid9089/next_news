@@ -6,8 +6,8 @@ import type { Locale } from '@/i18n/config';
 import { articleHref, categoryHref } from '@/lib/articles';
 import { getContent } from '@/lib/content';
 
-/** Refreshed on every newsroom publish (see the content API); this TTL covers scheduled go-lives. */
-export const revalidate = 300;
+/** Refreshed on every newsroom publish (see the content API); scheduled go-lives expire it on time. */
+export const revalidate = 3600;
 
 const url = (path: string, locale: Locale) => `${brand.siteUrl}${locale === 'bn' ? (path === '/' ? '/bn' : `/bn${path}`) : path === '/' ? '' : path}`;
 const both = (path: string) => ({ languages: { en: url(path, 'en'), bn: url(path, 'bn') } });

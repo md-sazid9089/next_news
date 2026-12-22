@@ -4,7 +4,7 @@ import { t } from '@/i18n/messages';
 import { getContent } from '@/lib/content';
 import { pageMetadata } from '@/lib/seo';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { deployStage } from '../config/deployment.ts';
 
 /**
  * Cloudinary media, server side only. The API secret never leaves the server: the browser gets a short-lived signature
@@ -33,8 +34,8 @@ export function cloudinaryConfig(env: Record<string, string | undefined> = proce
   const apiKey = (env.CLOUDINARY_API_KEY ?? '').trim();
   const apiSecret = (env.CLOUDINARY_API_SECRET ?? '').trim();
   if (!/^[a-z0-9_-]{3,64}$/i.test(cloudName) || !/^\d{6,20}$/.test(apiKey) || apiSecret.length < 16) return null;
-  const stage = (env.VERCEL_ENV ?? 'local').trim() === 'production' ? 'production' : (env.VERCEL_ENV ?? 'local').trim() === 'preview' ? 'preview' : 'local';
-  const folder = (env.CLOUDINARY_FOLDER ?? `tnn/${stage}`).trim();
+  const stage = deployStage(env);
+  const folder = (env.CLOUDINARY_FOLDER ?? `tnn/${stage === 'production' || stage === 'preview' ? stage : 'local'}`).trim();
   if (!/^[a-z0-9/_-]{1,60}$/i.test(folder)) return null;
   return { cloudName, apiKey, apiSecret, folder };
 }

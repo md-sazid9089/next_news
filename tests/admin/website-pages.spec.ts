@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, BASE, signIn, STAFF_MODE } from './auth';
+import { ADMIN, BASE, ISOLATED, signIn, STAFF_MODE } from './auth';
 
 test('website page editing and contact inbox are restricted to Super Admins', async ({ page, browser }, info) => {
-  test.skip(info.project.name !== 'desktop' || !STAFF_MODE || (BASE !== 'http://localhost:3142' && !/^https:\/\/[\w-]+\.vercel\.app\/?$/.test(BASE)), 'Staff preview only');
+  test.skip(info.project.name !== 'desktop' || !STAFF_MODE || !ISOLATED, 'Staff preview only');
   const requestInbox = async (p: typeof page) => p.request.post(ADMIN + '/api/content', {
     headers: { origin: new URL(BASE).origin }, data: { method: 'inbox', args: ['unread', 0] },
   });
@@ -17,7 +17,7 @@ test('website page editing and contact inbox are restricted to Super Admins', as
   await expect(admin.getByLabel('Introduction', { exact: true })).toBeVisible();
   await admin.getByRole('button', { name: 'বাংলা', exact: true }).click();
   await expect(admin.getByLabel('Introduction', { exact: true })).toHaveAttribute('lang','bn');
-  if (BASE === 'http://localhost:3142') {
+  if (process.env.E2E_ISOLATED === '1') {
     const change = async (status: string, id?: string) => {
       const res = await admin.request.post(ADMIN + '/api/content', {
         headers: { origin: BASE }, data: { method: 'inbox', args: [status, 0, id] },

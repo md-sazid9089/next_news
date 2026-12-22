@@ -1,3 +1,5 @@
+import { platformClientIp } from '../config/deployment.ts';
+
 /** Request facts kept for audit and session lists: a masked IP and a coarse browser/OS label, never raw values. */
 
 export function maskIp(ip: string): string {
@@ -19,8 +21,8 @@ export interface ClientInfo {
   agent: string;
 }
 
-/** On Vercel the platform sets x-forwarded-for / x-real-ip; elsewhere they are only as trustworthy as the proxy in front. */
+/** Used for rate limits and audit entries; see `platformClientIp` for which headers are trusted. */
 export function clientInfo(headers: Headers): ClientInfo {
-  const ip = headers.get('x-real-ip') || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+  const ip = platformClientIp(headers) ?? '127.0.0.1';
   return { ip, ipMasked: maskIp(ip), agent: shortAgent(headers.get('user-agent')) };
 }

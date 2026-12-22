@@ -10,7 +10,7 @@ import { pageMetadata } from '@/lib/seo';
 import styles from './author.module.css';
 
 export const dynamicParams = false;
-export const revalidate = 60;
+export const revalidate = 300;
 
 export function generateStaticParams() {
   return locales.flatMap((locale) => authors.map((a) => ({ locale, slug: a.slug })));

@@ -6,6 +6,16 @@ const previewHost = process.env.FIGMA_PUBLIC_URL
   ? new URL(process.env.FIGMA_PUBLIC_URL).hostname
   : undefined;
 
+/** The configured public address, when it is a www host: its bare domain redirects there permanently. */
+const site = (() => {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? '');
+    return url.hostname.startsWith('www.') ? url : null;
+  } catch {
+    return null;
+  }
+})();
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Native Argon2id binding: loaded from node_modules at runtime instead of being bundled.
@@ -15,10 +25,23 @@ const nextConfig: NextConfig = {
   },
   ...(process.env.FIGMA && previewHost ? { allowedDevOrigins: [previewHost] } : {}),
   images: {
-    formats: ['image/avif', 'image/webp'],
+    // WebP only: encoding AVIF takes several times the CPU, which a shared Node host has little of. The optimiser only
+    // handles images bundled with a deployment, so a result stays valid for a month.
+    formats: ['image/webp'],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      // The proxy skips addresses with a dot (files). Those that match no file, such as /wp-login.php, share one
+      // not-found page instead of each being rendered and stored.
+      afterFiles: [{ source: '/:path((?!_next/|api/|img/|media/).*\\..*)', destination: '/en/__not-found' }],
+      fallback: [],
+    };
   },
   async redirects() {
     return [
+      ...(site ? [{ source: '/:path*', has: [{ type: 'host' as const, value: site.hostname.slice(4).replaceAll('.', '\\.') }], destination: `${site.origin}/:path*`, permanent: true }] : []),
       { source: '/ds-plus/:path*', destination: '/tnn-plus/:path*', permanent: true },
       { source: '/ds-multimedia/:path*', destination: '/next-multimedia/:path*', permanent: true },
     ];

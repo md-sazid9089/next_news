@@ -2,9 +2,8 @@
  * Public content source (server only). Reads published articles and the published
  * homepage layout from the database, or the bundled demo data when none is set up.
  */
-import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
-import { applySchedule, findRows, readDoc } from '@/cms/store';
+import { applySchedule, findRows, forgetCache, recordsStamp, sharedDoc } from '@/cms/store';
 import { sanitizeHtml } from '@/cms/sanitize';
 import { readerBodyHtml } from '@/lib/bodyHtml';
 import { hasDatabase } from '@/cms/client';
@@ -14,6 +13,7 @@ import { homepage as bundledHome } from '@/data/homepage';
 import { banglaSectionLabel, localizeArticle, localizeImage, localizeRegion, prefixBn } from '@/i18n/content';
 import type { Locale } from '@/i18n/config';
 import { sectionLabel, sortByDate } from '@/lib/articles';
+import { expireAt } from '@/lib/pageTtl';
 import type { Article } from '@/types/article';
 
 const SECTION_ORDER = ['masthead', 'top-news', 'lead', 'carousel', 'supporting', 'campaign', 'spotlight', 'columns', 'feature', 'regional', 'editors-pick', 'multimedia', 'missed', 'pictures'];
@@ -105,7 +105,7 @@ function withRelated(list: Article[]): Article[] {
 }
 
 async function loadFromDatabase(): Promise<Dataset> {
-  const [rows, home] = await Promise.all([findRows('article'), readDoc<HomepageConfig>('homepage-live')]);
+  const [rows, home] = await Promise.all([findRows('article'), sharedDoc<HomepageConfig>('homepage-live')]);
   const en: Article[] = [];
   const bn: Article[] = [];
   const used = new Set<string>();
@@ -134,40 +134,31 @@ async function loadFromDatabase(): Promise<Dataset> {
   return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home, nextGoLive };
 }
 
-/** How long public pages are cached (the `revalidate` of the `[locale]` routes). */
-const PAGE_TTL_SECONDS = 60;
-
-/**
- * Scheduled stories go live with no admin write to invalidate the cache, so a page rendered shortly before a go-live is
- * cached only until that moment: `unstable_cache` with a `revalidate` shortens the cache lifetime of the page being
- * rendered. The first request after the go-live refreshes the page instead of it waiting out the full lifetime.
- */
-async function expireAt(time: number | undefined) {
-  const seconds = time ? Math.ceil((time - Date.now()) / 1000) : Infinity;
-  if (seconds >= PAGE_TTL_SECONDS) return;
-  await unstable_cache(async () => time, ['tnn-next-go-live', String(time)], { revalidate: Math.max(1, seconds) })();
-}
-
-let memo: { at: number; data: Promise<Dataset> } | null = null;
+/** The stories as readers see them, kept while no record has changed and no scheduled moment has passed. */
+let derived: { stamp: string; data: Promise<Dataset> } | null = null;
 
 export function clearContentCache() {
-  memo = null;
+  derived = null;
+  forgetCache();
 }
 
-function loadDataset(): Promise<Dataset> {
-  if (!hasDatabase()) {
-    return Promise.resolve({ en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null });
+async function loadDataset(): Promise<Dataset> {
+  if (!hasDatabase()) return { en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null };
+  // The stamp is read from the database on every render, so a write on any instance is seen at once; only cleaning and
+  // sorting the same stories again is skipped.
+  const stamp = await recordsStamp();
+  const known = derived;
+  if (known?.stamp === stamp) {
+    const data = await known.data;
+    if (!data.nextGoLive || Date.now() < data.nextGoLive) return data;
   }
-  // During `next build`, the many concurrent page renders share one query. At runtime every render reads fresh data
-  // (React `cache` still dedupes within a request); a cross-request memo could re-cache content an admin write had
-  // just invalidated on another instance.
-  if (process.env.NEXT_PHASE !== 'phase-production-build') return loadFromDatabase();
-  if (!memo || Date.now() - memo.at > 3000) {
-    const data = loadFromDatabase();
-    memo = { at: Date.now(), data };
-    data.catch(() => clearContentCache());
+  if (derived === known) {
+    const entry = { stamp, data: loadFromDatabase() };
+    derived = entry;
+    entry.data.catch(() => { if (derived === entry) derived = null; });
+    return entry.data;
   }
-  return memo.data;
+  return derived?.stamp === stamp ? derived.data : loadFromDatabase();
 }
 
 function buildHome(config: HomepageConfig | null, locale: Locale, list: Article[]): HomeContent {

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { sameOrigin } from '@/admin/server/request';
 import { isEmail } from '@/config/contact';
+import { platformClientIp } from '@/config/deployment';
 import { types } from '@/lib/websitePages';
 import { bucket, hit } from '@/staff/rateLimit';
 import { q, tx, txOne } from '@/staff/db';
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
       !message || message.length > 5000 || /[\r\n]/.test(name + subject + email) ||
       raw.includes('\\u0000') || (message.match(/https?:\/\//gi)?.length ?? 0) > 6) return invalid();
   try {
-    const ip = process.env.VERCEL ? (req.headers.get('x-vercel-forwarded-for') ?? req.headers.get('x-real-ip')) : null;
+    const ip = platformClientIp(req.headers);
     for (const [scope, value, max] of [['ip', ip ?? 'local', 10], ['sender', email.toLowerCase(), 4]] as const) {
       const limit = await hit(bucket('contact-' + scope, value), { max, windowSeconds: 900 });
       if (!limit.allowed) return reply(429, 'limited');

@@ -9,6 +9,7 @@ import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
 import { findRows, loadDatabase, persist, snapshot, writeRow } from './store';
+import { publicChange } from './publicView';
 import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
 import { analyticsReport, campaignTotals, toSummary } from '@/analytics/server';
 import { hasDatabase } from './client';
@@ -237,7 +238,12 @@ function enforceArticleRules(db: Awaited<ReturnType<typeof loadDatabase>>, metho
   return input;
 }
 
-async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor): Promise<unknown> {
+/** Filled in by a write: whether anything readers can see changed, so the caller knows to expire public pages. */
+export interface WriteEffects {
+  publicChange: boolean;
+}
+
+async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor, effects?: WriteEffects): Promise<unknown> {
   const db = await loadDatabase();
   const before = snapshot(db);
   const restricted = !can(actor.role, 'article.write-any');
@@ -269,6 +275,8 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   }
   if (!isWrite(method)) return result;
   await persist(before, db);
+  // Readers see the published homepage layout only, so a layout draft changes nothing for them.
+  if (effects) effects.publicChange = publicChange(before, snapshot(db)) || (method === 'saveHomepage' && input[1] === true);
   for (const revision of revisions) await writeRow(revision.key, 'revision', revision, -Date.now());
   if (method === 'saveArticle') await notifyBreakingRequest(before, input[0] as AdminArticle, actor);
   if (method === 'setVersionStatus') await notifyStatus(db, input, actor);
@@ -375,13 +383,13 @@ async function listNotifications(actor: NewsroomActor): Promise<NewsroomNotifica
     .map(({ id, at, articleId, lang, headline, kind, message }) => ({ id, at, articleId, lang, headline, kind, message }));
 }
 
-export async function runNewsroom(method: Method, args: unknown[], actor: NewsroomActor): Promise<unknown> {
+export async function runNewsroom(method: Method, args: unknown[], actor: NewsroomActor, effects?: WriteEffects): Promise<unknown> {
   if (!methodAllowed(actor.role, method)) throw forbidden();
   if (method === 'listRevisions') return listRevisions(args[0], actor);
   if (method === 'listNotifications') return listNotifications(actor);
   const input = checkArgs(method, args);
   const m = method as ServiceMethod;
-  return isWrite(m) ? withWriteLock(() => run(m, input, actor)) : run(m, input, actor);
+  return isWrite(m) ? withWriteLock(() => run(m, input, actor, effects)) : run(m, input, actor);
 }
 
 const FILE_TYPES: Record<string, { ext: string; kind: 'image' | 'video'; matches: (b: Buffer) => boolean }> = {

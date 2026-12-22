@@ -19,7 +19,7 @@ import { getContent } from '@/lib/content';
 import { pageMetadata } from '@/lib/seo';
 import styles from './page.module.css';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: rawLocale } = await params;
