@@ -139,16 +139,25 @@ If the bare domain and the www domain are set up as two sites, each has its own 
 
 ## 9. Status on 22 December 2026
 
-**Verdict: ready with conditions.** Staging runs the migration branch correctly on Hostinger. The domain still points at Vercel, which answers every address with 402 `DEPLOYMENT_DISABLED`: the public site is offline until the domain moves or Vercel is reactivated. Nothing about production was changed.
+**Verdict: GO for the domain move, once the owner has settled the server location and approved the DNS change.** The branch is merged into `main` (`44252e4`) and a separate production site runs it on Hostinger with the existing production database. The domain still points at Vercel, which answers every address with 402 `DEPLOYMENT_DISABLED`, so the public site is offline until the domain moves.
 
-Conditions before the domain moves:
+Checked on the production site's temporary address without changing any content:
 
-1. The owner approves merging the migration branch into `main`. `main` alone would run, but without the build checks, the visitor-address handling and the lower resource use.
-2. The owner enters the existing production values in hPanel, including the original `STAFF_KEY_PEPPER` and `MFA_ENCRYPTION_KEY`.
-3. The owner signs in with a staff account and authenticator on the new production site's temporary address. Staging uses shared keys, so this path has not run on Hostinger yet.
-4. The owner approves the DNS change.
+- Strict preflight passed in the build. No server errors in the access log.
+- All 345 sitemap pages answer 200 with the right canonical address and `noindex`. All 32 images used on the homepage and the 172 article pages linked from it load. Search, old-link redirects and hidden admin addresses behave as before.
+- The owner signed in with key, password and authenticator. All 16 console screens open. Cloudinary answered a live usage request with the production keys, and the Media page showed no broken image.
+- Schedules need no background job: a scheduled story counts as published once its time has passed.
+- The backup was restored in full ([ROLLBACK.md](ROLLBACK.md)).
 
-Staging changes made in hPanel: added `TNN_ADMIN_PATH`, `TNN_DEPLOY_ENV` and `UV_THREADPOOL_SIZE`; the owner added the three Cloudinary variables; the branch changed from `main` to the migration branch. Auto-deployment is on, so every push to that branch redeploys staging. After the merge, set the branch back to `main`.
+Still open:
+
+1. Server location (section 7). A transfer changes the address, so decide before DNS.
+2. Email is off until `RESEND_API_KEY` is added and `EMAIL_TRANSPORT=resend` is set. Password resets, invitations and security notices do not work before that.
+3. Uploading a photo and publishing were tested on staging only, not in production.
+4. The Neon history length has not been confirmed in the Neon console.
+5. The first production deployment has no earlier one to roll back to.
+
+Staging changes made in hPanel: added `TNN_ADMIN_PATH`, `TNN_DEPLOY_ENV` and `UV_THREADPOOL_SIZE`; the owner added the three Cloudinary variables; the branch changed from `main` to the migration branch. Auto-deployment is on, so every push to that branch redeploys staging. It can go back to `main` once this branch is no longer used.
 
 Known and accepted:
 

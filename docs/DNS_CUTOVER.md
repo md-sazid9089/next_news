@@ -33,7 +33,7 @@ No MX, AAAA or CAA record was found on the bare domain, and no DMARC record.
 | `@` | A | `82.29.157.159` | 300 |
 | `www` | CNAME | `nextnews.online` | 300 |
 
-`82.29.157.159` is the address hPanel shows for the production site today. Use the value hPanel shows when the domain is connected if it differs: it changes when the server location changes, and Hostinger may offer its CDN records instead.
+`82.29.157.159` is the address hPanel shows for the production site today. Use the value hPanel shows when the domain is connected if it differs: it changes when the server location changes, and Hostinger may offer its CDN records instead (another site on this plan uses `www.<domain>.cdn.hstgr.net`).
 
 ## Order
 

@@ -91,4 +91,5 @@ Move the plan to **Asia (Singapore)**, which hPanel offers for this plan. It put
 
 - The whole plan moves, including `pepta.shopping`, `bebshax.com` and the other sites on it.
 - hPanel is locked for up to 4 hours, one transfer is allowed every 30 days, the address changes, and temporary addresses stop working. Hostinger names no fee in its article, and no price was shown before the final step, which was not opened.
+- `pepta.shopping` is behind Cloudflare, so its origin address there must be changed by hand if it is this server's address. `bebshax.com` uses Hostinger's CDN names.
 - Best done before the domain moves, so that DNS changes only once.
