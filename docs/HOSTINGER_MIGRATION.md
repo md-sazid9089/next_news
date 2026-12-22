@@ -139,7 +139,7 @@ If the bare domain and the www domain are set up as two sites, each has its own 
 
 ## 9. Status on 22 December 2026
 
-**Verdict: ready with conditions.** Staging runs the migration branch correctly on Hostinger. Production still runs on Vercel and nothing about it was changed.
+**Verdict: ready with conditions.** Staging runs the migration branch correctly on Hostinger. The domain still points at Vercel, which answers every address with 402 `DEPLOYMENT_DISABLED`: the public site is offline until the domain moves or Vercel is reactivated. Nothing about production was changed.
 
 Conditions before the domain moves:
 

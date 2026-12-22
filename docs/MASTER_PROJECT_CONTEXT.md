@@ -19,7 +19,7 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 | Staff auth | `src/staff/*`, Postgres schema `staff_auth`. Flow: private URL → Staff Access Key → email + password → TOTP → role console. |
 | Database | Neon Postgres: separate `production` and `preview` branches. |
 | Hosting | Vercel project `zippy-carbon-v09j4mq`, functions in `sin1`. `pnpm vercel-build` migrates and then builds. |
-| Hosting move | A move to Hostinger is prepared on branch `claude/project-thread-6me5oa` and runs on staging; production is still on Vercel. Status, conditions and steps: [HOSTINGER_MIGRATION.md](HOSTINGER_MIGRATION.md). |
+| Hosting move | A move to Hostinger is prepared on branch `claude/project-thread-6me5oa` and runs on staging; the domain still points at Vercel, which is disabled (402), so the public site is offline. Status, conditions and steps: [HOSTINGER_MIGRATION.md](HOSTINGER_MIGRATION.md). |
 | Email | Resend, domain `auth.nextnews.online` (region ap-northeast-1). |
 | Media | Cloudinary cloud `cdi9hxgw`. New uploads go there; older uploads stay in Postgres and are served from `/media/*`. |
 | DNS | Hostinger (nameservers `*.dns-parking.com`). |

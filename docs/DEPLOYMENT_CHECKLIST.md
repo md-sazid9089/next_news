@@ -48,4 +48,4 @@ Checks after the switch:
 - [ ] The Statistics page counts new visits.
 - [ ] CPU, memory and process graphs stay well under the plan's limits for the first day.
 
-Afterwards keep the Vercel project for at least two weeks as the way back. Removing it is the owner's decision.
+Afterwards keep the Vercel project for at least two weeks as the way back. On 22 December 2026 it was disabled (402), so it only helps once reactivated. Removing it is the owner's decision.
