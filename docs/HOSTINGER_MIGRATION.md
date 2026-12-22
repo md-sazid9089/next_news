@@ -36,10 +36,10 @@ Never use the emergency owner-recovery command to solve a sign-in problem on a n
 | Node version | 22.x (24.x also satisfies `package.json`) |
 | Root directory | `./` |
 | Package manager | pnpm (version pinned in `package.json`) |
-| Install command | `pnpm install --frozen-lockfile` |
 | Build command | `pnpm run build` |
-| Start command | `pnpm run start` |
 | Output directory | `.next` |
+
+The panel has no field for the install or start command: it runs `pnpm install` and starts the Next.js server itself. It passes variables to the build through a `.env` file, which the preflight check reads as well.
 
 Hostinger runs one long-lived process per hostname. The Business plan allows 120 processes and threads and 60 entry processes, shared by every site on the plan, and ends a request after 120 seconds ([limits](https://www.hostinger.com/support/hostinger-node-js-limits-for-web-and-cloud-plans/)). `UV_THREADPOOL_SIZE=2` keeps the thread count down ([guidance](https://www.hostinger.com/support/how-to-fix-503-and-too-many-processes-errors-on-node-js-websites-at-hostinger/)).
 
@@ -101,7 +101,15 @@ Checked on 22 December 2026 with sessions forced to read-only:
 | Production | 5 of 5 | 105 articles, 9 campaigns, 47 media items, 2 active Super Admins, 1 active and 1 invited Editor |
 | Old preview branch inside the production project | 2 of 5 | Do not use |
 
-The schema the code needs is identical in staging and production, so the move needs no migration and no data copy: Hostinger connects to the same Neon project that Vercel uses. Staging shows a test story that exists only in `next-news-preview`, which is how its database was identified.
+The schema the code needs is identical in staging and production, so the move needs no migration and no data copy: Hostinger connects to the same Neon project that Vercel uses.
+
+Isolation was confirmed from the configuration itself, read-only:
+
+| Check | Result |
+|---|---|
+| Host in Hostinger's `DATABASE_URL` and `DATABASE_URL_UNPOOLED` | The `next-news-preview` endpoint |
+| `neon.project_id`, `neon.branch_id`, `neon.endpoint_id`, `neon.timeline_id` and the Postgres system identifier, reported by both databases | All five differ between staging and production |
+| Hostinger's `PAYLOAD_SECRET`, session secret and shared-key digests | Match the preview set, none matches production |
 
 When a future release adds a migration, apply it before deploying, from a computer, with the target database's direct connection string in the environment:
 
@@ -111,9 +119,13 @@ pnpm db:migrate
 
 The build then passes the check. All migrations are additive, so the previous version keeps working against the newer schema.
 
-Neon's free plan allows 5 GB of transfer a month per project. The production project had used its December allowance and resets on 1 January 2027.
+The owner has moved Neon to the paid Launch plan, so the free-plan transfer limit of December 2026 no longer applies. Keep using the existing production database; do not create a replacement.
 
-## 7. How changes reach readers
+## 7. Server location
+
+The Hostinger plan runs in the USA (Massachusetts); the Neon databases are in Singapore (`ap-southeast-1`), and most readers are in Bangladesh. Every database query crosses half the world, and pages that Hostinger's CDN does not keep come from the USA. Times measured on staging are in [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md). A Hostinger location in Asia would shorten both. The location belongs to the whole plan, including three unrelated sites, so changing it is the owner's decision. It is not required for the move.
+
+## 8. How changes reach readers
 
 | Change | What happens |
 |---|---|

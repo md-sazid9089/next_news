@@ -26,13 +26,16 @@ env:
 
 jobs:
   suite:
-    name: suite (${{ matrix.mode }})
+    name: suite (${{ matrix.mode }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        mode: [staff, legacy]
+        include:
+          - { mode: staff, shard: 1/2 }
+          - { mode: staff, shard: 2/2 }
+          - { mode: legacy, shard: 1/1 }
     services: &services
       postgres:
         image: postgres:17
@@ -47,7 +50,8 @@ jobs:
     env:
       DATABASE_URL: postgres://ci:ci-only@localhost:5432/site
       BASE_URL: http://localhost:3142
-      NEXT_PUBLIC_SITE_URL: http://localhost:3142
+      # A made-up www address, as in production: absolute links must use it, whatever host the server answers on.
+      NEXT_PUBLIC_SITE_URL: https://www.tnn-ci.example
       STAFF_AUTH_MODE: ${{ matrix.mode }}
       AUTH_ORIGIN: http://localhost:3142
       EMAIL_TRANSPORT: test
@@ -92,6 +96,9 @@ jobs:
           [ "$(status http://localhost:3142$ADMIN_PATH)" = 200 ]
           [ "$(status http://localhost:3142/tnn-console-internal)" = 404 ]
           kill $closed
+          moved=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: tnn-ci.example' http://localhost:3142/news)
+          echo "bare domain: $moved"
+          [ "$moved" = '308 https://www.tnn-ci.example/news' ]
 
       - name: Install the browser
         run: |
@@ -105,7 +112,7 @@ jobs:
 
       - name: Full suite
         if: matrix.mode == 'staff'
-        run: pnpm exec playwright test --reporter=list,json --trace off
+        run: pnpm exec playwright test --shard=${{ matrix.shard }} --reporter=list,json --trace off
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
 
@@ -118,14 +125,14 @@ jobs:
       - name: Results and server log
         if: always()
         run: |
-          [ -f results.json ] && jq -r '"### ${{ matrix.mode }}\npassed \(.stats.expected), failed \(.stats.unexpected), flaky \(.stats.flaky), skipped \(.stats.skipped)"' results.json | tee -a "$GITHUB_STEP_SUMMARY"
+          [ -f results.json ] && jq -r '"### ${{ matrix.mode }} ${{ matrix.shard }}\npassed \(.stats.expected), failed \(.stats.unexpected), flaky \(.stats.flaky), skipped \(.stats.skipped)"' results.json | tee -a "$GITHUB_STEP_SUMMARY"
           sort server.log | uniq -c | sort -rn | head -40
           ! grep -i "No email adapter" server.log
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: failures-${{ matrix.mode }}
+          name: failures-${{ matrix.mode }}-${{ strategy.job-index }}
           # Public pages only: admin screenshots could show test keys.
           path: |
             test-results/

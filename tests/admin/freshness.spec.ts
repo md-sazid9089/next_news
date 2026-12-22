@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { ADMIN, BASE, ISOLATED, LEGACY_MODE, STAFF_MODE, signIn } from './auth';
 
@@ -110,5 +111,19 @@ test('unknown addresses share one 404 page per language and the internal admin r
   expect((await request.get(`/unknown-${Date.now()}`)).headers()['x-nextjs-cache']).toBe('HIT');
   for (const path of ['/sitemap.xml', '/news-sitemap.xml', '/robots.txt', '/manifest.webmanifest', '/api/health', '/branding/favicon.ico']) {
     expect((await request.get(path)).status(), path).toBe(200);
+  }
+});
+
+test('without Cloudinary, an ordinary photo is still stored and served whole', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Runs once');
+  await signIn(page);
+  const photo = readFileSync(`${process.env.REPO_DIR ?? '.'}/public/images/photos/campus.jpg`);
+  const res = await page.request.post(`${ADMIN}/api/content`, { multipart: { file: { name: 'qa-photo.jpg', mimeType: 'image/jpeg', buffer: photo } }, headers: { origin } });
+  expect(res.status(), await res.text()).toBe(200);
+  const asset = ((await res.json()) as { result: { id: string; src: string } }).result;
+  try {
+    expect(Buffer.compare(await (await page.request.get(asset.src)).body(), photo)).toBe(0);
+  } finally {
+    await api(page.request, 'deleteMedia', [asset.id]);
   }
 });
