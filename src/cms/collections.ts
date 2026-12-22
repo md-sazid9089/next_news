@@ -24,6 +24,7 @@ export const MediaFiles: CollectionConfig = {
   fields: [
     { name: 'key', type: 'text', required: true, unique: true, index: true },
     { name: 'mime', type: 'text', required: true },
-    { name: 'content', type: 'textarea', required: true },
+    // Base64 of up to 4 MB (MAX_UPLOAD_BYTES). Payload's default limit of 40,000 characters refused any upload above about 30 KB.
+    { name: 'content', type: 'textarea', required: true, maxLength: 6_000_000 },
   ],
 };

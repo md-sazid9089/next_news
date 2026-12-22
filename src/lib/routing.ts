@@ -38,6 +38,24 @@ export function resolveRoute(segments: string[], articles: Article[]): ResolvedR
   return { kind: 'not-found' };
 }
 
+const LISTINGS = new Set(['search', 'todays-news', 'top-news-center', 'photo']);
+
+/**
+ * Whether a path (without its language prefix) has the shape of a public page. Anything else, such as the endless
+ * addresses scanners try, can share one not-found page instead of each being rendered and stored. Only an article's
+ * slug is left for the page itself to check.
+ */
+export function isPublicPath(segments: string[]): boolean {
+  const [first, second] = segments;
+  if (!first) return true;
+  if (segments.length >= 3) return segments.length <= 4 && segments[segments.length - 2] === 'news' && Boolean(getCategory(first));
+  if (segments.length === 2) {
+    if (first === 'author' || first === 'photo') return true;
+    return Boolean(getCategory(first)?.subcategories.some((s) => s.slug === second));
+  }
+  return LISTINGS.has(first) || Boolean(getCategory(first) ?? getStaticPage(first));
+}
+
 /** Routes that never change between deploys. */
 export function fixedRouteSegments(): string[][] {
   return [

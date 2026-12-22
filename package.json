@@ -5,12 +5,13 @@
   "type": "module",
   "description": "The Next News — an unofficial educational news frontend demonstration. Not affiliated with The Daily Star.",
   "engines": {
-    "node": ">=26.13.1 <27",
+    "node": "^22.23.5 || ^24.22.3 || >=26.13.1",
     "pnpm": "10.34.3"
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/preflight.ts && next build",
+    "preflight": "node scripts/preflight.ts",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

@@ -2,8 +2,8 @@ import { brand } from '@/config/brand';
 import { articleHref } from '@/lib/articles';
 import { getContent } from '@/lib/content';
 
-/** Google News sitemap: stories published in the last 48 hours. Refreshed on every publish; the TTL covers scheduled go-lives. */
-export const revalidate = 120;
+/** Google News sitemap: stories published in the last 48 hours. Refreshed on every publish; scheduled go-lives expire it on time. */
+export const revalidate = 600;
 
 const escape = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!);
 

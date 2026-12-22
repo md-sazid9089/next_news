@@ -50,57 +50,77 @@ export function snapshot(db: MockDatabase): Map<string, string> {
 
 /*
  * Database transfer budget: outside a write transaction, list reads are served from this instance's memory while
- * the `records` table is unchanged. "Unchanged" is checked against the database on every read with two tiny queries
- * (row count and newest `updatedAt`), so a publish on any instance is seen at once; only the full rows are skipped.
+ * the `records` table is unchanged. "Unchanged" is checked against the database on every read with one tiny query
+ * (row count and newest `updated_at`), so a publish on any instance is seen at once; only the full rows are skipped.
  * Writes always read fresh inside their transaction.
+ *
+ * Kept on `globalThis` because the build gives pages and API routes their own copy of this module: a write in the
+ * newsroom API must also reset what the public pages remember.
  */
 type CachedRows = { key: string; data: unknown }[];
-const rowCache = new Map<string, CachedRows>();
-let cacheStamp = '';
-let stampMemo: { at: number; value: Promise<string> } | null = null;
+interface RecordsCache {
+  rows: Map<string, Promise<CachedRows>>;
+  stamp: string;
+  memo: { at: number; value: Promise<string> } | null;
+}
+const cache = ((globalThis as unknown as { __tnnRecords?: RecordsCache }).__tnnRecords ??= { rows: new Map(), stamp: '', memo: null });
 
-function forgetCache() {
-  rowCache.clear();
-  stampMemo = null;
+/** Called by every write, and again once its transaction has committed, so no reader keeps the pre-commit state. */
+export function forgetCache() {
+  cache.rows.clear();
+  cache.memo = null;
 }
 
-async function tableStamp(): Promise<string> {
+/** Changes whenever any record is added, changed or removed. */
+export async function recordsStamp(): Promise<string> {
   // One check serves the parallel reads of a single request.
-  if (stampMemo && Date.now() - stampMemo.at < 250) return stampMemo.value;
+  if (cache.memo && Date.now() - cache.memo.at < 250) return cache.memo.value;
   const value = (async () => {
     const cms = await getCms();
-    const [latest, total] = await Promise.all([
-      cms.find({ collection: 'records', sort: '-updatedAt', limit: 1, depth: 0, pagination: false, select: { updatedAt: true } }),
-      cms.count({ collection: 'records' }),
-    ]);
-    return `${total.totalDocs}:${(latest.docs[0] as { updatedAt?: string } | undefined)?.updatedAt ?? ''}`;
+    const { sql } = await import('@payloadcms/db-postgres');
+    const db = cms.db as unknown as { tables: Record<string, never>; drizzle: { execute: (q: unknown) => Promise<{ rows: { stamp: string }[] }> } };
+    const { rows } = await db.drizzle.execute(sql`select count(*) || ':' || coalesce(max(updated_at)::text, '') as stamp from ${db.tables.records}`);
+    return rows[0]!.stamp;
   })();
-  stampMemo = { at: Date.now(), value };
-  value.catch(() => { stampMemo = null; });
+  const memo = { at: Date.now(), value };
+  cache.memo = memo;
+  value.catch(() => { if (cache.memo === memo) cache.memo = null; });
   return value;
 }
 
-export async function findRows(kind: Kind, limit = 0): Promise<CachedRows> {
+async function queryRows(kind: Kind, limit: number): Promise<CachedRows> {
   const cms = await getCms();
-  const inTransaction = Boolean(txReq().req);
-  const cacheKey = `${kind}:${limit}`;
-  if (!inTransaction) {
-    const stamp = await tableStamp();
-    if (stamp !== cacheStamp) {
-      rowCache.clear();
-      cacheStamp = stamp;
-    }
-    const hit = rowCache.get(cacheKey);
-    // Callers change what they get back, so each gets its own copy.
-    if (hit) return structuredClone(hit);
-  }
   const result = await cms.find({
     collection: 'records', where: { kind: { equals: kind } }, sort: 'position', depth: 0, ...txReq(), limit, pagination: limit > 0,
     select: { key: true, data: true },
   });
-  const rows = (result.docs as unknown as CachedRows).map((r) => ({ key: r.key, data: r.data }));
-  if (!inTransaction) rowCache.set(cacheKey, structuredClone(rows));
+  return (result.docs as unknown as CachedRows).map((r) => ({ key: r.key, data: r.data }));
+}
+
+/** The cached rows themselves, shared between callers: read-only. Use `findRows` for a copy that may be changed. */
+export async function sharedRows(kind: Kind, limit = 0): Promise<CachedRows> {
+  const stamp = await recordsStamp();
+  if (stamp !== cache.stamp) {
+    cache.rows.clear();
+    cache.stamp = stamp;
+  }
+  const cacheKey = `${kind}:${limit}`;
+  const hit = cache.rows.get(cacheKey);
+  if (hit) return hit;
+  const rows = queryRows(kind, limit);
+  cache.rows.set(cacheKey, rows);
+  rows.catch(() => { if (cache.rows.get(cacheKey) === rows) cache.rows.delete(cacheKey); });
   return rows;
+}
+
+export async function findRows(kind: Kind, limit = 0): Promise<CachedRows> {
+  if (txReq().req) return queryRows(kind, limit);
+  return structuredClone(await sharedRows(kind, limit));
+}
+
+/** A `doc:` record for public pages, from the shared cache: read-only. */
+export async function sharedDoc<T>(name: string): Promise<T | null> {
+  return ((await sharedRows('doc')).find((r) => r.key === `doc:${name}`)?.data as T | undefined) ?? null;
 }
 
 export async function readDoc<T>(name: string): Promise<T | null> {

@@ -6,8 +6,7 @@ import { AdminServiceError } from '@/admin/data/contract';
 import { adminBasePath } from '@/admin/server/config';
 import { sameOrigin } from '@/admin/server/request';
 import { hasDatabase } from '@/cms/client';
-import { isMethod, isWrite, runNewsroom, uploadMedia, type NewsroomActor } from '@/cms/newsroom';
-import { clearContentCache } from '@/lib/content';
+import { isMethod, runNewsroom, uploadMedia, type NewsroomActor, type WriteEffects } from '@/cms/newsroom';
 import { allowed, requestPrincipal, type Principal } from '@/staff/principal';
 import { MAX_IMAGE_BYTES, cloudinaryConfig, maxImageMessage, uploadTicket, usage } from '@/lib/cloudinary';
 import { isImageMime } from '@/lib/imageSignature';
@@ -25,8 +24,11 @@ const STATUS: Record<AdminServiceError['code'], number> = { validation: 400, con
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
 const fail = (error: string, code: AdminServiceError['code'], status = STATUS[code]) => reply({ error, code }, status);
 
+/**
+ * Expires every public page: the masthead, breaking banner and related lists put one story on many pages. Pages are
+ * rendered again only when next visited. Called only for writes that readers can see (`WriteEffects`).
+ */
 function publish() {
-  clearContentCache();
   revalidatePath('/[locale]', 'layout');
   revalidatePath('/sitemap.xml');
   revalidatePath('/news-sitemap.xml');
@@ -45,7 +47,7 @@ export async function POST(request: NextRequest) {
   if (!principal) return fail('Your session has expired. Sign in again.', 'session-expired');
   const actor: NewsroomActor = { role: principal.role, userId: principal.kind === 'staff' ? principal.session.userId : null };
   if (!hasDatabase()) return fail('No database is configured for the newsroom.', 'network', 503);
-  // Vercel caps bodies at 4.5 MB; reject anything larger before reading it.
+  // Reject anything larger than an upload can be before reading it.
   if (Number(request.headers.get('content-length') ?? 0) > MAX_REQUEST_BYTES) return fail('That request is too large.', 'validation', 413);
 
   try {
@@ -72,7 +74,6 @@ export async function POST(request: NextRequest) {
       }
       const [assetId, title] = Array.isArray(body.args) ? body.args : [];
       const asset = await confirmCloudUpload(cfg, String(assetId ?? ''), String(title ?? ''), actor.userId);
-      publish();
       return reply({ result: asset });
     }
     // Free-tier usage from Cloudinary's Admin API, for the Media Library summary. Figures only; nothing secret.
@@ -112,8 +113,9 @@ export async function POST(request: NextRequest) {
     if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
     // JSON turns omitted trailing arguments into null; the service expects undefined.
     const args = body.args.map((a) => (a === null ? undefined : a));
-    const result = await runNewsroom(body.method, args, actor);
-    if (isWrite(body.method)) publish();
+    const effects: WriteEffects = { publicChange: false };
+    const result = await runNewsroom(body.method, args, actor, effects);
+    if (effects.publicChange) publish();
     return reply({ result: result ?? null });
   } catch (error) {
     if (error instanceof AdminServiceError) return fail(error.message, error.code);

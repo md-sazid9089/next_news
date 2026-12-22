@@ -16,6 +16,9 @@ export const EMAIL_DOMAIN = process.env.E2E_EMAIL_DOMAIN ?? 'e2e.nextnews.test';
 export const STAFF_MODE = Boolean(STAFF_KEY && STAFF_PASSWORD && process.env.E2E_TOTP_SUPER);
 export const LEGACY_MODE = !STAFF_MODE && Boolean(process.env.ADMIN_ACCESS_KEY && process.env.ADMIN_SUPER_KEY);
 
+/** A throwaway target whose content may be changed freely: a Vercel preview, or a local server started for the tests. */
+export const ISOLATED = process.env.E2E_ISOLATED === '1' || /^https:\/\/[\w-]+\.vercel\.app\/?$/.test(BASE);
+
 export type TestRole = 'super' | 'editor' | 'journalist' | 'journalist2';
 export const ACCOUNTS: Record<TestRole, { email: string; totp: string }> = {
   super: { email: `e2e-super@${EMAIL_DOMAIN}`, totp: process.env.E2E_TOTP_SUPER ?? '' },

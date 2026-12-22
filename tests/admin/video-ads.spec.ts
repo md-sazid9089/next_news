@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, BASE, STAFF_MODE, signIn } from './auth';
+import { ADMIN, BASE, ISOLATED, STAFF_MODE, signIn } from './auth';
 
 test('YouTube campaign validation, placement, playback and fallback in both editions', async ({ page, browser }, info) => {
-  test.skip(info.project.name !== 'desktop' || !STAFF_MODE || !/^https:\/\/[\w-]+\.vercel\.app\/?$/.test(BASE), 'Only on staff previews');
+  test.skip(info.project.name !== 'desktop' || !STAFF_MODE || !ISOLATED, 'Only on isolated staff deployments');
   test.setTimeout(120_000);
   await signIn(page);
   const call = async (method: string, arg: unknown) => page.request.post(ADMIN + '/api/content', {

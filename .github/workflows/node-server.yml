@@ -1,0 +1,200 @@
+# Builds and tests the site the way a plain Node host such as Hostinger runs it: Node 22, `pnpm build`, `next start` as
+# one long-running process, and Postgres. Needs no repository secrets: every database is a throwaway container and every
+# key is generated for the run. Nothing here can reach a preview or production database.
+name: Node server tests
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-server-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  ADMIN_PATH: /desk-ci-only
+  TNN_ADMIN_PATH: /desk-ci-only
+  TNN_DEPLOY_ENV: preview
+  PAYLOAD_SECRET: ci-only-payload-secret-not-used-anywhere-else
+  E2E_ISOLATED: '1'
+
+jobs:
+  suite:
+    name: suite (${{ matrix.mode }} ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: staff, shard: 1/2 }
+          - { mode: staff, shard: 2/2 }
+          - { mode: legacy, shard: 1/1 }
+    services: &services
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: site
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d site"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://ci:ci-only@localhost:5432/site
+      BASE_URL: http://localhost:3142
+      # A made-up www address, as in production: absolute links must use it, whatever host the server answers on.
+      NEXT_PUBLIC_SITE_URL: https://www.tnn-ci.example
+      STAFF_AUTH_MODE: ${{ matrix.mode }}
+      AUTH_ORIGIN: http://localhost:3142
+      EMAIL_TRANSPORT: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Generate throwaway keys for this run
+        run: bash tests/ci/keys.sh
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: The build stops when migrations are missing or the admin path is not set
+        run: |
+          if node scripts/preflight.ts; then echo "Preflight accepted an empty database"; exit 1; fi
+          pnpm db:migrate
+          node scripts/preflight.ts
+          if TNN_ADMIN_PATH= node scripts/preflight.ts; then echo "Preflight accepted a missing admin path"; exit 1; fi
+
+      - run: pnpm db:setup
+
+      - name: Seed the test accounts
+        if: matrix.mode == 'staff'
+        run: pnpm staff:admin seed-e2e
+
+      - run: pnpm build
+
+      - name: Without TNN_ADMIN_PATH every admin address is a 404, with it the sign-in page opens
+        run: |
+          status() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+          wait_up() { for _ in $(seq 60); do [ "$(status "$1/api/health")" = 200 ] && return; sleep 1; done; exit 1; }
+          TNN_ADMIN_PATH= node node_modules/next/dist/bin/next start -p 3150 > no-path.log 2>&1 & closed=$!
+          node node_modules/next/dist/bin/next start -p 3142 > server.log 2>&1 &
+          wait_up http://localhost:3150; wait_up http://localhost:3142
+          echo "no path configured: $(status http://localhost:3150$ADMIN_PATH)"
+          echo "path configured: $(status http://localhost:3142$ADMIN_PATH)"
+          [ "$(status http://localhost:3150$ADMIN_PATH)" = 404 ]
+          [ "$(status http://localhost:3142$ADMIN_PATH)" = 200 ]
+          [ "$(status http://localhost:3142/tnn-console-internal)" = 404 ]
+          kill $closed
+          moved=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: tnn-ci.example' http://localhost:3142/news)
+          echo "bare domain: $moved"
+          [ "$moved" = '308 https://www.tnn-ci.example/news' ]
+
+      - name: Install the browser
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          echo "PLAYWRIGHT_CHROMIUM_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+
+      # First, so the inbox test has a message to work with.
+      - name: Contact form
+        if: matrix.mode == 'staff'
+        run: pnpm exec playwright test --project=desktop --trace off -g 'local test outbox'
+
+      - name: Full suite
+        if: matrix.mode == 'staff'
+        run: pnpm exec playwright test --shard=${{ matrix.shard }} --reporter=list,json --trace off
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+
+      - name: Shared-key sign-in, newsroom and freshness
+        if: matrix.mode == 'legacy'
+        run: pnpm exec playwright test tests/admin/admin.spec.ts tests/admin/backend.spec.ts tests/admin/freshness.spec.ts --reporter=list,json --trace off
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+
+      - name: Results and server log
+        if: always()
+        run: |
+          [ -f results.json ] && jq -r '"### ${{ matrix.mode }} ${{ matrix.shard }}\npassed \(.stats.expected), failed \(.stats.unexpected), flaky \(.stats.flaky), skipped \(.stats.skipped)"' results.json | tee -a "$GITHUB_STEP_SUMMARY"
+          sort server.log | uniq -c | sort -rn | head -40
+          ! grep -i "No email adapter" server.log
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failures-${{ matrix.mode }}-${{ strategy.job-index }}
+          # Public pages only: admin screenshots could show test keys.
+          path: |
+            test-results/
+            !test-results/admin-*/**
+          retention-days: 7
+          if-no-files-found: ignore
+
+  measure:
+    name: measure against main
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services: *services
+    env:
+      STAFF_AUTH_MODE: legacy
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: after }
+      - uses: actions/checkout@v4
+        with: { path: before, ref: main }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: after/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: after/pnpm-lock.yaml
+      - run: bash after/tests/ci/keys.sh
+      - name: Count database statements
+        run: |
+          export PGPASSWORD=ci-only
+          psql -h localhost -U ci site -c "alter system set shared_preload_libraries='pg_stat_statements'"
+          docker restart ${{ job.services.postgres.id }}
+          for _ in $(seq 30); do pg_isready -h localhost -U ci && break; sleep 1; done
+          for d in before after; do psql -h localhost -U ci site -c "create database $d"; psql -h localhost -U ci $d -c 'create extension pg_stat_statements'; done
+      - name: Build both versions
+        run: |
+          for d in before after; do
+            (cd $d && export DATABASE_URL=postgres://ci:ci-only@localhost:5432/$d
+             export NEXT_PUBLIC_SITE_URL=http://localhost:$([ $d = before ] && echo 3201 || echo 3202)
+             pnpm install --frozen-lockfile && pnpm db:setup && /usr/bin/time -v pnpm build) 2>&1 | tee build-$d.log | tail -60
+          done
+          for d in before after; do echo "$d"; grep -E "Elapsed|Maximum resident|User time|System time" build-$d.log; done
+      - run: cd after && pnpm exec playwright install --with-deps chromium && echo "PLAYWRIGHT_CHROMIUM_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Measure one after the other
+        run: |
+          port=3201
+          for d in before after; do
+            db=postgres://ci:ci-only@localhost:5432/$d
+            (cd $d && DATABASE_URL=$db NEXT_PUBLIC_SITE_URL=http://localhost:$port exec node node_modules/next/dist/bin/next start -p $port > ../server-$d.log 2>&1) & 
+            for _ in $(seq 60); do curl -sf http://localhost:$port/api/health > /dev/null && break; sleep 1; done
+            pid=$(ss -ltnp "sport = :$port" | grep -oP 'pid=\K\d+' | head -1)
+            (cd after && node tests/perf/measure.mjs $d $pid http://localhost:$port ../$d $db)
+            kill $pid; port=$((port + 1))
+          done
+          grep -c "No email adapter" server-before.log server-after.log || true
+          node after/tests/perf/compare.mjs after/perf-before.json after/perf-after.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The check that branch protection on main requires.
+  playwright:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[ "${{ needs.suite.result }}" = success ]'

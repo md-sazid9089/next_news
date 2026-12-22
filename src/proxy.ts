@@ -1,9 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_INTERNAL_PREFIX, isWithin, resolveAdminBasePath } from '@/admin/paths';
 import { LOCALE_COOKIE } from '@/i18n/config';
+import { isPublicPath } from '@/lib/routing';
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
 const EXPLICIT_EN = /^\/en(?=\/|$)/;
+
+/** Every unknown address shows the same not-found page, so it is rendered and cached once per language. */
+const NOT_FOUND = '__not-found';
+const known = (pathname: string) => isPublicPath(pathname.split('/').filter(Boolean));
 
 function isBanglaPath(pathname: string): boolean {
   return pathname === '/bn' || pathname.startsWith('/bn/');
@@ -12,7 +17,7 @@ function isBanglaPath(pathname: string): boolean {
 function adminResponse(request: NextRequest, pathname: string): NextResponse | null {
   // The internal admin segment is never reachable directly.
   if (isWithin(pathname, ADMIN_INTERNAL_PREFIX)) {
-    return NextResponse.rewrite(new URL('/en/__not-found', request.url));
+    return NextResponse.rewrite(new URL(`/en/${NOT_FOUND}`, request.url));
   }
   const base = resolveAdminBasePath(process.env.TNN_ADMIN_PATH, process.env.NODE_ENV);
   if (!base || !isWithin(pathname, base)) return null;
@@ -55,7 +60,7 @@ export function proxy(request: NextRequest) {
   const isDocument = request.headers.get('sec-fetch-dest') === 'document';
 
   if (isBanglaPath(pathname)) {
-    const response = NextResponse.next();
+    const response = known(pathname.slice(3)) ? NextResponse.next() : NextResponse.rewrite(new URL(`/bn/${NOT_FOUND}`, request.url));
     if (preferred !== 'bn' && isDocument) response.cookies.set(LOCALE_COOKIE, 'bn', { path: '/', maxAge: ONE_YEAR, sameSite: 'lax' });
     return response;
   }
@@ -79,7 +84,7 @@ export function proxy(request: NextRequest) {
   }
 
   const url = request.nextUrl.clone();
-  url.pathname = `/en${pathname === '/' ? '' : pathname}`;
+  url.pathname = known(pathname) ? `/en${pathname === '/' ? '' : pathname}` : `/en/${NOT_FOUND}`;
   return NextResponse.rewrite(url);
 }
 

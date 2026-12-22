@@ -3,6 +3,7 @@ import type { AdminArticle, AdminCategory, AnalyticsSummary, Campaign } from '@/
 import { ADMIN_INTERNAL_PREFIX, isWithin } from '@/admin/paths';
 import { adminBasePath } from '@/admin/server/config';
 import { hasDatabase } from '@/cms/client';
+import { deployStage, platformClientIp } from '@/config/deployment';
 import { brand } from '@/config/brand';
 import { getContent } from '@/lib/content';
 import { resolveRoute } from '@/lib/routing';
@@ -20,19 +21,18 @@ export function analyticsKey(): Buffer | null {
 const canonicalHost = new URL(brand.siteUrl).host;
 
 /**
- * Collection runs on production only, and only for the canonical host (not *.vercel.app aliases). Previews and local
+ * Collection runs on production only, and only for the canonical host (not provider aliases such as *.vercel.app or *.hostingersite.com). Previews and local
  * runs record nothing unless `TNN_ANALYTICS=on` (for isolated testing against their own database).
  */
 export function analyticsEnabled(host: string | null): boolean {
   if (!hasDatabase() || !analyticsKey() || process.env.TNN_ANALYTICS === 'off') return false;
-  if (process.env.VERCEL_ENV === 'production') return host === canonicalHost;
+  if (deployStage() === 'production') return host === canonicalHost;
   return process.env.TNN_ANALYTICS === 'on';
 }
 
-/** The client IP as reported by Vercel's edge (which overwrites these headers); null anywhere else. */
+/** The client IP as reported by the hosting platform; null outside a declared deployment. */
 export function trustedIp(headers: Headers): string | null {
-  if (process.env.VERCEL !== '1') return null;
-  return (headers.get('x-vercel-forwarded-for') ?? headers.get('x-real-ip'))?.split(',')[0]?.trim() || null;
+  return deployStage() ? platformClientIp(headers) : null;
 }
 
 /** Edition, article and section for a reader path; null for admin, API and media paths. */

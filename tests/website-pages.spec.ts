@@ -17,7 +17,7 @@ for (const prefix of ['', '/bn']) {
 }
 
 test('local test outbox accepts one message and rejects duplicates, spam and invalid email', async ({ page, baseURL }) => {
-  test.skip(baseURL !== 'http://localhost:3141', 'Isolated local server with EMAIL_TRANSPORT=test only');
+  test.skip(process.env.E2E_ISOLATED !== '1' || test.info().project.name !== 'desktop', 'Isolated local server with EMAIL_TRANSPORT=test only; runs once');
   const subject = 'Local QA ' + Date.now();
   const values = { name: 'QA', subject, email: 'qa-' + Date.now() + '@example.test', message: 'Isolated test message', category: 'corrections' };
   await page.goto('/contact-us');

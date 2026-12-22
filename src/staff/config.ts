@@ -3,6 +3,8 @@
  * Missing or malformed secrets make staff sign-in unavailable (fail closed) rather than falling back to weak defaults.
  */
 
+import { isProductionStage } from '../config/deployment.ts';
+
 export type StaffAuthMode = 'legacy' | 'transition' | 'staff';
 export type EmailTransport = 'resend' | 'test' | 'disabled';
 
@@ -31,12 +33,11 @@ export interface StaffConfig {
 const SENDER = /^[^<>\r\n]{1,80} <[^\s<>@]+@[^\s<>@]+\.[a-z]{2,}>$|^[^\s<>@]+@[^\s<>@]+\.[a-z]{2,}$/i;
 export const EMAIL = /^[^\s@<>"',;]{1,64}@[a-z0-9.-]{1,189}\.[a-z]{2,}$/i;
 
-/** Vercel production, or a self-hosted NODE_ENV=production build that is not marked as a preview. */
 type Env = Record<string, string | undefined>;
 
+/** A declared production deployment, or a NODE_ENV=production server that is not marked as a preview. */
 export function isProductionDeployment(env: Env = process.env): boolean {
-  if (env.VERCEL_ENV) return env.VERCEL_ENV === 'production';
-  return env.NODE_ENV === 'production';
+  return isProductionStage(env);
 }
 
 export function readStaffConfig(env: Env = process.env): StaffConfig {

@@ -14,7 +14,7 @@ import { getContent } from '@/lib/content';
 import { fixedRouteSegments, resolveRoute } from '@/lib/routing';
 import { pageMetadata } from '@/lib/seo';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 /** With a database, article pages are rendered on first request so new stories need no rebuild. */
 export function generateStaticParams() {
