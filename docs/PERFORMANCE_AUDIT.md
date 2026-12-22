@@ -1,5 +1,7 @@
 # Performance audit, 22 December 2026
 
+Newer measurements, production usage and the cause of the Vercel outage: [RESOURCE_ROOT_CAUSE_ANALYSIS.md](RESOURCE_ROOT_CAUSE_ANALYSIS.md) and [PRODUCTION_PERFORMANCE_REPORT.md](PRODUCTION_PERFORMANCE_REPORT.md).
+
 ## Method
 
 `main` (`b85e9ec`) and the migration branch were built and measured one after the other on the same GitHub Actions machine: Node 22, `next start`, Postgres 17 in a container, the bundled 105 stories, shared-key sign-in. `tests/perf/measure.mjs` reads the server's CPU time from `/proc`, the statements on the content table from `pg_stat_statements`, and a real browser's requests. The `Node server tests` workflow repeats it on every push ([run used here](https://github.com/md-sazid9089/next_news/actions/runs/51088213961)).

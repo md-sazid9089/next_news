@@ -46,6 +46,8 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 
 `src/cms/newsroom.ts` (server rules) · `src/admin/data/logic.ts` (status logic) · `src/staff/rbac.ts` (permissions) · `src/admin/screens/{EditorScreen,QueueScreen}.tsx` · `src/admin/components/editor/PublishTools.tsx` (share panel, revisions) · `src/lib/cloudinary.ts` · `src/lib/imageRedirect.ts` · `src/app/img/[id]/[variant]/route.ts` · `src/cms/cloudMedia.ts` · `src/components/common/SmartImage.tsx` · `src/lib/seo.ts`
 
+Resource use, cost, capacity and monitoring (23 Dec 2026): [RESOURCE_ROOT_CAUSE_ANALYSIS.md](RESOURCE_ROOT_CAUSE_ANALYSIS.md) links the other four reports.
+
 ## 5. Status
 
 | Phase | Implemented | Tested | Deployed |
