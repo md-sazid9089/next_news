@@ -8,6 +8,7 @@ import { ARTICLE_STATUSES, LANGS } from '@/admin/types';
 import { JOURNALIST_STATUSES, can, journalistMayEdit, methodAllowed, ownsArticle, type Role } from '@/staff/rbac';
 import { getCms, txReq, withWriteLock } from './client';
 import { sanitizeHtml } from './sanitize';
+import { forgetPreviews } from '@/lib/socialPreview';
 import { findRows, forgetCache, loadDatabase, persist, snapshot, writeRow, writeRows } from './store';
 import { publicChange } from './publicView';
 import { cloudinaryConfig, destroy } from '@/lib/cloudinary';
@@ -292,6 +293,7 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
       // Inside the write transaction: if Cloudinary refuses, the record stays and the delete can simply be retried.
       // "not found" counts as done, so a retry after a half-finished attempt succeeds.
       await destroy(cfg, cloud.publicId);
+      await forgetPreviews(String(input[0])).catch(() => undefined);
     }
   }
   return result;

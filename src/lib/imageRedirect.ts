@@ -24,9 +24,9 @@ export async function imageRedirect(rawId: string, rawVariant: string, allowed: 
   if (!asset?.cloud || !(await allowed(asset))) return notFound();
   const location = signedUrl(cfg, asset.cloud.publicId, asset.cloud.version, rawVariant as Variant, { width: asset.width, height: asset.height, crop: uncropped && audience === 'staff' ? undefined : asset.crop, focal: asset.focal, format: asset.format });
   if (rawVariant === 'og' && audience === 'public') {
-    // One minute, like the redirect below: deleting or unpublishing reaches every copy within about that time.
-    const headers = { ETag: `"${previewKey(location)}"`, 'Cache-Control': 'public, max-age=60', 'X-Robots-Tag': 'noindex' };
-    const picture = await socialPreview(location);
+    // No copy in between may answer for us: an unpublished or deleted photo is refused from the next request on.
+    const headers = { ETag: `"${previewKey(location)}"`, 'Cache-Control': 'public, max-age=0, must-revalidate', 'X-Robots-Tag': 'noindex' };
+    const picture = await socialPreview(rawId, location);
     if (picture) {
       return ifNoneMatch?.includes(headers.ETag)
         ? new Response(null, { status: 304, headers })
