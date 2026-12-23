@@ -13,7 +13,7 @@ const executablePath = existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : u
 const HEADINGS = ['Top News', 'Spotlight', 'Opinion', 'Business', 'Sports', 'Entertainment', 'Feature', 'News From Your Area', "Editor's Pick", 'In Case You Missed It', 'In Pictures', 'Follow Us'];
 
 async function probe(url) {
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--host-resolver-rules=MAP *.cloudinary.com ~NOTFOUND'] });
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.goto(url, { waitUntil: 'networkidle', timeout: 90_000 }).catch(() => {});
   for (let y = 0; y < 12_000; y += 800) { await page.evaluate((t) => scrollTo(0, t), y); await page.waitForTimeout(60); }

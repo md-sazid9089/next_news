@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, LEGACY_MODE, STAFF_MODE, signIn } from './auth';
 
+/** Uploaded photos do not load during tests: `playwright.config.ts` blocks Cloudinary. */
+const CLOUD = /cloudinary\.com|\/img\/cl-/;
+
 /**
  * Super Admin console tests. They need a server with admin sign-in configured and
  * the two keys supplied via ADMIN_ACCESS_KEY / ADMIN_SUPER_KEY (never committed).
@@ -11,7 +14,7 @@ test.skip(!LEGACY_MODE && !STAFF_MODE, 'Set ADMIN_ACCESS_KEY/ADMIN_SUPER_KEY (le
 
 function trackErrors(page: Page) {
   const errors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !CLOUD.test(m.location().url)) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;
 }

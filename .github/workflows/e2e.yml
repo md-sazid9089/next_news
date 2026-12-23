@@ -20,6 +20,10 @@ on:
         description: Only run tests whose title matches this (optional)
         required: false
         default: ''
+      cloudinary:
+        description: Also upload one photo to the real Cloudinary account
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ jobs:
     env:
       BASE_URL: ${{ inputs.base_url }}
       GREP: ${{ inputs.grep }}
+      E2E_CLOUDINARY: ${{ inputs.cloudinary && '1' || '' }}
     steps:
       - name: Refuse anything but a preview deployment
         run: |
