@@ -87,7 +87,7 @@ jobs:
 
       - name: Type check and unit tests of the merged code
         if: inputs.with_branch
-        run: pnpm typecheck && pnpm test:unit
+        run: pnpm typecheck && node --experimental-strip-types --test 'tests/unit/*.test.ts'
 
       - run: pnpm db:setup
 
