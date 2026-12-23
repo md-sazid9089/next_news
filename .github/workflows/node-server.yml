@@ -8,12 +8,17 @@ on:
   push:
     branches: [main, 'claude/**']
   workflow_dispatch:
+    inputs:
+      with_branch:
+        description: Also merge this branch, on the runner only, to test both together
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: node-server-${{ github.ref }}
+  group: node-server-${{ github.ref }}-${{ inputs.with_branch }}
   cancel-in-progress: true
 
 env:
@@ -57,6 +62,11 @@ jobs:
       EMAIL_TRANSPORT: test
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: "${{ inputs.with_branch && '0' || '1' }}" }
+      - name: Merge the other branch
+        if: inputs.with_branch
+        env: { OTHER: '${{ inputs.with_branch }}' }
+        run: git -c user.name=ci -c user.email=ci@localhost merge --no-edit "origin/$OTHER"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -74,6 +84,10 @@ jobs:
           pnpm db:migrate
           node scripts/preflight.ts
           if TNN_ADMIN_PATH= node scripts/preflight.ts; then echo "Preflight accepted a missing admin path"; exit 1; fi
+
+      - name: Type check and unit tests of the merged code
+        if: inputs.with_branch
+        run: pnpm typecheck && pnpm test:unit
 
       - run: pnpm db:setup
 
@@ -142,7 +156,7 @@ jobs:
 
   measure:
     name: measure against main
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    if: (github.event_name != 'push' || github.ref != 'refs/heads/main') && !inputs.with_branch
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services: *services
