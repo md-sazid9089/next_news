@@ -226,9 +226,10 @@ function YouTubeFrame({ videoId, campaignId, fallback, title, locale }: FramePro
         timer = window.setTimeout(fail, 15000);
         player = new api.Player(host.appendChild(document.createElement('div')), {
           videoId,
+          // YouTube's own loop setting needs a playlist, which adds previous and next buttons: onStateChange restarts instead.
           // Documented parameters only. YouTube's title and logo cannot be switched off, and covering them is not allowed.
           playerVars: {
-            playsinline: 1, controls: 0, fs: 0, rel: 0, iv_load_policy: 3, loop: 1, playlist: videoId,
+            playsinline: 1, controls: 0, fs: 0, rel: 0, iv_load_policy: 3,
             origin: window.location.origin, hl: locale,
           },
           events: {

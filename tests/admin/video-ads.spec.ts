@@ -39,11 +39,12 @@ test('YouTube campaign validation, placement, playback and fallback in both edit
         this.frame = document.createElement('iframe');
         el.replaceWith(this.frame);
         this.frame.addEventListener('simulate-error', () => this.events.onError({ data: 101 }));
+        this.frame.addEventListener('simulate-end', () => this.events.onStateChange({ data: 0 }));
         setTimeout(() => this.events.onReady(), 0);
       }
       getIframe() { return this.frame; }
       mute() { this.frame.dataset.muted = 'yes'; }
-      playVideo() { this.frame.dataset.state = 'playing'; this.events.onStateChange({ data: 1 }); }
+      playVideo() { this.frame.dataset.starts = Number(this.frame.dataset.starts ?? 0) + 1; this.frame.dataset.state = 'playing'; this.events.onStateChange({ data: 1 }); }
       pauseVideo() { this.frame.dataset.state = 'paused'; this.events.onStateChange({ data: 2 }); }
       destroy() { this.frame.remove(); }
     }};
@@ -70,7 +71,9 @@ test('YouTube campaign validation, placement, playback and fallback in both edit
       await expect(player).toHaveAttribute('data-state', 'paused');
       await standard.scrollIntoViewIfNeeded();
       await expect(player).toHaveAttribute('data-state', 'playing');
-      expect(await reader.evaluate(() => (window as unknown as { playerVars: object }).playerVars)).toMatchObject({ controls: 0, fs: 0, rel: 0, loop: 1, playlist: 'M7lc1UVf-VE' });
+      expect(await reader.evaluate(() => (window as unknown as { playerVars: object }).playerVars)).toMatchObject({ controls: 0, fs: 0, rel: 0 });
+      await player.dispatchEvent('simulate-end');
+      await expect(player).toHaveAttribute('data-starts', '3');
       await strip.scrollIntoViewIfNeeded();
       await strip.locator('iframe').dispatchEvent('simulate-error');
       await expect(strip.getByRole('status')).toBeVisible();
