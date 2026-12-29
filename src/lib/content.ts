@@ -7,14 +7,16 @@ import { applySchedule, findRows, recordsStamp, sharedDoc } from '@/cms/store';
 import { sanitizeHtml } from '@/cms/sanitize';
 import { readerBodyHtml } from '@/lib/bodyHtml';
 import { hasDatabase } from '@/cms/client';
-import type { AdminArticle, HomepageConfig, Lang } from '@/admin/types';
+import type { AddedAuthor, AdminArticle, HomepageConfig, Lang } from '@/admin/types';
 import { articles as bundled } from '@/data/articles';
 import { homepage as bundledHome } from '@/data/homepage';
-import { banglaSectionLabel, localizeArticle, localizeImage, localizeRegion, prefixBn } from '@/i18n/content';
+import { banglaSectionLabel, localizeArticle, localizeAuthor, localizeImage, localizeRegion, prefixBn } from '@/i18n/content';
 import type { Locale } from '@/i18n/config';
 import { sectionLabel, sortByDate } from '@/lib/articles';
 import { expireAt } from '@/lib/pageTtl';
-import type { Article } from '@/types/article';
+import { getAuthor } from '@/data/authors';
+import { authorInitials } from '@/lib/authorNames';
+import type { Article, Author } from '@/types/article';
 
 const SECTION_ORDER = ['masthead', 'top-news', 'lead', 'carousel', 'supporting', 'campaign', 'spotlight', 'columns', 'feature', 'regional', 'editors-pick', 'multimedia', 'missed', 'pictures'];
 const FALLBACK_IMAGE = '/branding/header-banner-poster.webp';
@@ -46,6 +48,8 @@ interface Dataset {
   en: Article[];
   bn: Article[];
   home: HomepageConfig | null;
+  /** Authors added in the newsroom, id to name. */
+  addedAuthors: ReadonlyMap<string, string>;
   /** When the next scheduled version goes live (ms since epoch), if any. */
   nextGoLive?: number;
 }
@@ -53,7 +57,7 @@ interface Dataset {
 /** Newsroom records keep only editable fields; layout extras for demo stories come from the bundle. */
 const bundledById = new Map(bundled.map((a) => [a.id, a]));
 
-function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | null {
+function toArticle(record: AdminArticle, lang: Lang, slug: string, addedAuthors: Dataset['addedAuthors']): Article | null {
   const version = record.versions[lang];
   if (!version || version.status !== 'published') return null;
   const extra = record.origin === 'site' ? bundledById.get(record.id) : undefined;
@@ -78,6 +82,7 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string): Article | nu
     category: record.category,
     subcategory: record.subcategory || undefined,
     authorId: record.authorId,
+    authorName: addedAuthors.get(record.authorId),
     image,
     publishedAt: version.publishedAt ?? version.updatedAt,
     updatedAt: version.updatedAt,
@@ -105,7 +110,8 @@ function withRelated(list: Article[]): Article[] {
 }
 
 async function loadFromDatabase(): Promise<Dataset> {
-  const [rows, home] = await Promise.all([findRows('article'), sharedDoc<HomepageConfig>('homepage-live')]);
+  const [rows, home, authorRows] = await Promise.all([findRows('article'), sharedDoc<HomepageConfig>('homepage-live'), findRows('author')]);
+  const addedAuthors = new Map(authorRows.map((r) => r.data as AddedAuthor).map((a) => [a.slug, a.name]));
   const en: Article[] = [];
   const bn: Article[] = [];
   const used = new Set<string>();
@@ -125,20 +131,20 @@ async function loadFromDatabase(): Promise<Dataset> {
     let slug = record.versions.en?.seo.slug || record.versions.bn?.seo.slug || record.id.toLowerCase();
     if (used.has(slug)) slug = `${slug}-${record.id.toLowerCase()}`;
     used.add(slug);
-    const english = toArticle(record, 'en', slug);
+    const english = toArticle(record, 'en', slug, addedAuthors);
     if (english) en.push(english);
     // No English stand-in on the Bangla site: a story without a published Bangla version shows a clear notice instead.
-    const bangla = toArticle(record, 'bn', slug);
+    const bangla = toArticle(record, 'bn', slug, addedAuthors);
     if (bangla) bn.push(bangla);
   }
-  return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home, nextGoLive };
+  return { en: withRelated(sortByDate(en)), bn: withRelated(sortByDate(bn)), home, addedAuthors, nextGoLive };
 }
 
 /** The stories as readers see them, kept while no record has changed and no scheduled moment has passed. */
 let derived: { stamp: string; data: Promise<Dataset> } | null = null;
 
 async function loadDataset(): Promise<Dataset> {
-  if (!hasDatabase()) return { en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null };
+  if (!hasDatabase()) return { en: bundled, bn: bundled.map((a) => localizeArticle(a, 'bn')), home: null, addedAuthors: new Map() };
   // The stamp is read from the database on every render, so a write on any instance is seen at once; only cleaning and
   // sorting the same stories again is skipped.
   const stamp = await recordsStamp();
@@ -215,6 +221,13 @@ export const getContent = cache(async (locale: Locale) => {
     latest: (limit = latest.length) => latest.slice(0, limit),
     byCategory: (category: string, subcategory?: string) =>
       latest.filter((a) => a.category === category && (!subcategory || a.subcategory === subcategory)),
+    /** A built-in author in this language, or one added in the newsroom (a name only, no role or biography). */
+    author: (slug: string): Author | undefined => {
+      const builtIn = getAuthor(slug);
+      if (builtIn) return localizeAuthor(builtIn, locale);
+      const name = data.addedAuthors.get(slug);
+      return name ? { slug, name, role: '', bio: '', initials: authorInitials(name) } : undefined;
+    },
     byAuthor: (authorSlug: string) => latest.filter((a) => a.authorId === authorSlug),
     /** Case-insensitive keyword search across headline, prefix, summary and section names. */
     search: ({ q, division, district }: SearchFilters) => {

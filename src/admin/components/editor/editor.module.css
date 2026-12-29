@@ -107,3 +107,17 @@
 .previewFrame { background: #fff; border: 1px solid var(--a-border); border-radius: var(--a-radius-lg); padding: 32px 24px; box-shadow: var(--a-shadow); }
 .previewFrameMobile { max-width: 400px; margin: 0 auto; padding: 20px 16px; }
 .previewFrameMobile .previewHeadline { font-size: 24px; }
+
+/* Author picker: looks like the neighbouring select, with a list below it. */
+.combo { position: relative; }
+.comboInput { padding-right: 30px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, var(--a-text-2) 50%), linear-gradient(135deg, var(--a-text-2) 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.comboPopup { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 264px; overflow-y: auto; border: 1px solid var(--a-border-strong); border-radius: var(--a-radius); background: #fff; box-shadow: var(--a-shadow-lg); }
+.comboPopup ul { margin: 0; padding: 4px; list-style: none; }
+.comboPopup li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 36px; padding: 7px 9px; border-radius: 4px; font-size: 13.5px; cursor: pointer; overflow-wrap: anywhere; }
+.comboPopup li:hover, .comboPopup li[data-active] { background: var(--a-navy-100); }
+.comboPopup li[aria-selected='true'] { font-weight: 600; }
+.comboPopup li > span { font-size: 12.5px; font-weight: 400; color: var(--a-muted); }
+.comboPopup .comboAdd { flex-wrap: nowrap; gap: 6px; color: var(--a-navy-700); font-weight: 600; }
+.comboAdd svg { flex-shrink: 0; }
+.comboPopup p { margin: 0; padding: 10px 12px; font-size: 12.5px; color: var(--a-muted); }
+@media (pointer: coarse) { .comboPopup li { min-height: 44px; } }

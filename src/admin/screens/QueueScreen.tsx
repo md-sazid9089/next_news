@@ -7,9 +7,10 @@ import { AdminLink } from '../components/shell/AdminLink';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, PageHeader, StatusBadge, Tabs, TextArea, TextInput, ui, useToast } from '../components/ui';
 import { adminService } from '../data/service';
 import { useAsync } from '../hooks/useAsync';
+import { useAuthorName } from '../hooks/useAuthorName';
 import { LANGS, LANG_LABEL, type AdminArticle, type ArticleStatus, type Lang } from '../types';
 import { attentionIssues, formatDateTime, fromDhakaInput, relativeTime, toDhakaInput } from '../utils';
-import { authorName, categoryName } from './lookups';
+import { categoryName } from './lookups';
 import s from './screens.module.css';
 
 type Lane = 'draft' | 'ready' | 'changes_requested' | 'scheduled' | 'published' | 'attention';
@@ -37,6 +38,7 @@ export function QueueScreen() {
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
   const queue = useAsync(() => adminService.listQueue(), []);
+  const authorName = useAuthorName(queue.data?.map((a) => a.authorId) ?? []);
   const { setData } = queue;
   const lastJson = useRef('');
 

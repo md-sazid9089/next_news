@@ -18,6 +18,7 @@ export type Permission =
   | 'queue.view'
   | 'homepage.manage'
   | 'taxonomy.manage'
+  | 'author.create'
   | 'media.upload'
   | 'media.manage'
   | 'analytics.view'
@@ -35,7 +36,7 @@ const EDITOR: Permission[] = [
   'article.write-any', 'article.publish', 'article.delete', 'article.assign', 'queue.view', 'homepage.manage', 'taxonomy.manage',
   'media.manage', 'analytics.view', 'activity.view',
 ];
-const SUPER_ADMIN: Permission[] = [...EDITOR, 'ads.manage', 'settings.manage', 'staff.manage', 'keys.manage', 'audit.view'];
+const SUPER_ADMIN: Permission[] = [...EDITOR, 'author.create', 'ads.manage', 'settings.manage', 'staff.manage', 'keys.manage', 'audit.view'];
 
 export const ALL_PERMISSIONS: readonly Permission[] = [...new Set(SUPER_ADMIN)];
 
@@ -64,6 +65,7 @@ export const METHOD_PERMISSIONS: Record<string, Permission> = {
   listArticles: 'content.read',
   getArticle: 'content.read',
   listAuthors: 'content.read',
+  createAuthor: 'author.create',
   listCategories: 'content.read',
   listTags: 'content.read',
   listMedia: 'content.read',

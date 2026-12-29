@@ -55,6 +55,13 @@ export interface FeaturedImage {
   focal?: FocalPoint;
 }
 
+/** An author added in the newsroom. The built-in ones live in `src/data/authors.ts`. */
+export interface AddedAuthor {
+  slug: string;
+  name: string;
+  createdAt: string;
+}
+
 export interface AdminArticle {
   id: string;
   type: ArticleType;

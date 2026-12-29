@@ -7,9 +7,10 @@ import { AdminLink } from '../components/shell/AdminLink';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, LoadingRows, PageHeader, Pagination, Select, StatusBadge, TextInput, ui, useToast } from '../components/ui';
 import { adminService } from '../data/service';
 import { useAsync, useDebounced } from '../hooks/useAsync';
+import { useAuthorName } from '../hooks/useAuthorName';
 import { ARTICLE_STATUSES, LANGS, type AdminArticle, type ArticleQuery } from '../types';
 import { attentionIssues, formatDateTime, headlineOf, relativeTime } from '../utils';
-import { CATEGORY_NAME, authorName, categoryName } from './lookups';
+import { CATEGORY_NAME, categoryName } from './lookups';
 import s from './screens.module.css';
 
 export function ArticlesScreen({ initialStatus }: { initialStatus?: ArticleQuery['status'] }) {
@@ -26,6 +27,7 @@ export function ArticlesScreen({ initialStatus }: { initialStatus?: ArticleQuery
   const q = useDebounced(search);
 
   const list = useAsync(() => adminService.listArticles({ search: q, category, lang, status, sort, page, pageSize: 12 }), [q, category, lang, status, sort, page]);
+  const authorName = useAuthorName(list.data?.items.map((a) => a.authorId) ?? []);
   const resetPage = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
   const filtered = q || category !== 'all' || lang !== 'all' || status !== 'all';
 

@@ -1,4 +1,6 @@
 import { authors } from '@/data/authors';
+import { localizeAuthor } from '@/i18n/content';
+import { authorNameProblem, cleanAuthorName, findAuthor, newAuthorId, type AuthorOption } from '@/lib/authorNames';
 import type {
   ActivityAction,
   AdminArticle,
@@ -46,6 +48,10 @@ function validateArticle(a: AdminArticle) {
 export function createAdminService(db: MockDatabase): Omit<AdminContentService, 'uploadMedia' | 'listRevisions' | 'listNotifications'> {
   const database = () => db;
   const latency = async <T,>(...[result]: [() => T, { read: boolean }?]): Promise<T> => result();
+  const authorOptions = (): AuthorOption[] => [
+    ...authors.map((a) => ({ id: a.slug, name: a.name, nameBn: localizeAuthor(a, 'bn').name })),
+    ...database().authors.map((a) => ({ id: a.slug, name: a.name })),
+  ];
   function log(action: ActivityAction, target: string, detail: string, targetId?: string, lang?: Lang) {
     db.activity.unshift({ id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, at: new Date().toISOString(), action, target, targetId, lang, detail });
   }
@@ -316,6 +322,19 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
 
   listActivity: (limit = 50) => latency(() => clone(database().activity.slice(0, limit))),
 
-  listAuthors: () => latency(() => (authors.some((a) => a.slug === 'desk-report') ? [] : [{ id: 'desk-report', name: 'Desk Report' }]).concat(authors.map((a) => ({ id: a.slug, name: a.name }))), { read: false }),
+  listAuthors: () => latency(() => authorOptions(), { read: false }),
+
+  createAuthor: (raw) => latency(() => {
+    const problem = authorNameProblem(raw);
+    if (problem) throw new AdminServiceError(problem, 'validation');
+    const name = cleanAuthorName(raw);
+    const list = authorOptions();
+    const existing = findAuthor(list, name);
+    if (existing) throw new AdminServiceError(`${existing.name} is already in the author list.`, 'conflict');
+    const slug = newAuthorId(name, new Set(list.map((a) => a.id)), Math.random().toString(36).slice(2, 10));
+    database().authors.push({ slug, name, createdAt: new Date().toISOString() });
+    log('taxonomy', name, 'Author added');
+    return { id: slug, name };
+  }, { read: false }),
   };
 }
