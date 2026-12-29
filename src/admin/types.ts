@@ -177,6 +177,8 @@ export interface Campaign {
   placementId: string;
   creativeSrc: string;
   youtubeUrl?: string;
+  /** Direct MP4 address; a video campaign has either this or a YouTube address. */
+  videoUrl?: string;
   advertiserBn?: string;
   cta?: string;
   ctaBn?: string;
