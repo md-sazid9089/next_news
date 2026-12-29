@@ -1,12 +1,14 @@
 import type { MetadataRoute } from 'next';
 import { brand } from '@/config/brand';
+import { robotsRules } from '@/config/deployment';
 import { indexingEnabled } from '@/lib/indexing';
 
-/** Blocks all crawling until indexing is switched on (see `@/lib/indexing`); pages carry a matching robots meta tag. */
+/** Who may crawl is decided by `robotsRules`; pages carry a matching robots meta tag. */
 export default function robots(): MetadataRoute.Robots {
-  if (!indexingEnabled) return { rules: [{ userAgent: '*', disallow: '/' }] };
+  const rules = robotsRules();
+  if (!indexingEnabled) return { rules };
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ['/api/', '/staff-account', '/search', '/bn/search'] }],
+    rules,
     sitemap: [`${brand.siteUrl}/sitemap.xml`, `${brand.siteUrl}/news-sitemap.xml`],
     host: brand.siteUrl,
   };

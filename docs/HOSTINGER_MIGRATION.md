@@ -81,7 +81,7 @@ Templates: [.env.hostinger.preview.example](../.env.hostinger.preview.example) a
 | `CLOUDINARY_CLOUD_NAME` | Yes | Run | Existing value | Existing value | Photo delivery | Yes | No |
 | `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Yes | Run | Preview key pair | Production key pair | Signed uploads and delivery | Yes | Yes |
 | `CLOUDINARY_FOLDER` | Optional | Run | Default `tnn/preview` | Default `tnn/production` | Upload folder | Yes | No |
-| `TNN_ALLOW_INDEXING` | Optional | Build, run | No effect | Unset until the owner decides | Lets search engines index the site | Yes | No |
+| `TNN_ALLOW_INDEXING` | Optional | Build, run | No effect | Unset (indexing is on); `false` keeps search engines out | Search indexing. Link previews such as Facebook work either way | Yes | No |
 | `ANALYTICS_SECRET`, `ANALYTICS_RETENTION_DAYS`, `TNN_ANALYTICS` | Optional | Run | Leave out | As on Vercel, if set there | Visit statistics | Yes | First one |
 | `UV_THREADPOOL_SIZE` | Recommended | Run | `2` | `2` | Fewer threads on the shared plan | Yes | No |
 

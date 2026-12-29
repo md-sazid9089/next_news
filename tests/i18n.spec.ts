@@ -156,4 +156,10 @@ test.describe('Social link previews', () => {
       expect(html).toContain('<meta property="og:image:height" content="630"/>');
     }
   });
+
+  test('a server that is not the public site keeps every crawler out', async ({ request }) => {
+    const robots = await (await request.get('/robots.txt')).text();
+    expect(robots).toMatch(/^User-Agent: \*\nDisallow: \/\s*$/i);
+    expect(await (await request.get('/news', { headers: crawler })).text()).toContain('<meta name="robots" content="noindex, nofollow"/>');
+  });
 });
