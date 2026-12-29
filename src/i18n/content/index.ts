@@ -1,4 +1,5 @@
 import type { Article, Author, Gallery } from '@/types/article';
+import { getAuthor } from '@/data/authors';
 import { localizedCategories } from './categories';
 import { bnBody } from './body';
 import { localizeImage } from './photos';
@@ -71,6 +72,13 @@ export function localizeAuthor(author: Author, locale: Locale): Author {
   if (locale !== 'bn') return author;
   const bn = authorBn[author.slug];
   return bn ? { ...author, ...bn } : author;
+}
+
+/** The credit line of a story, or undefined when its author is unknown. Added authors have one name for both languages. */
+export function articleAuthor(article: Article, locale: Locale): Pick<Author, 'slug' | 'name'> | undefined {
+  const builtIn = getAuthor(article.authorId);
+  if (builtIn) return localizeAuthor(builtIn, locale);
+  return article.authorId && article.authorName ? { slug: article.authorId, name: article.authorName } : undefined;
 }
 
 export function localizeGallery(gallery: Gallery, locale: Locale): Gallery {

@@ -2,14 +2,14 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ListingPage } from '@/components/pages/ListingPage';
 import { authors, getAuthor } from '@/data/authors';
-import { localizeAuthor } from '@/i18n/content';
 import { locales, isLocale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import { getContent } from '@/lib/content';
 import { pageMetadata } from '@/lib/seo';
 import styles from './author.module.css';
 
-export const dynamicParams = false;
+/** Authors added in the newsroom get a page too, rendered on the first visit. */
+export const dynamicParams = true;
 export const revalidate = 300;
 
 export function generateStaticParams() {
@@ -23,25 +23,24 @@ function localeFrom(raw: string | undefined): 'en' | 'bn' {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
   const { locale: rawLocale, slug } = await params;
   const locale = localeFrom(rawLocale);
-  const author = getAuthor(slug);
-  const localized = author ? localizeAuthor(author, locale) : undefined;
-  return pageMetadata({ title: localized ? localized.name : t(locale, 'author'), description: localized?.bio, path: `/author/${slug}`, locale });
+  const localized = (await getContent(locale)).author(slug);
+  return pageMetadata({ title: localized ? localized.name : t(locale, 'author'), description: localized?.bio || undefined, path: `/author/${slug}`, locale });
 }
 
 export default async function AuthorPage({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale: rawLocale, slug } = await params;
   const locale = localeFrom(rawLocale);
-  const author = getAuthor(slug);
+  const content = await getContent(locale);
+  const author = content.author(slug);
   if (!author) notFound();
-  const localizedAuthor = localizeAuthor(author, locale);
   return (
-    <ListingPage title={localizedAuthor.name} articles={(await getContent(locale)).byAuthor(author.slug)} empty={t(locale, 'noStories')}>
+    <ListingPage title={author.name} articles={content.byAuthor(author.slug)} empty={t(locale, 'noStories')}>
       <div className={styles.profile}>
-        <span className={styles.avatar} aria-hidden="true">{localizedAuthor.initials}</span>
+        <span className={styles.avatar} aria-hidden="true">{author.initials}</span>
         <div>
-          <p className={styles.role}>{localizedAuthor.role}</p>
-          <p className={styles.bio}>{localizedAuthor.bio}</p>
-          <p className={styles.note}>{t(locale, 'fictionalContributor')}</p>
+          {author.role && <p className={styles.role}>{author.role}</p>}
+          {author.bio && <p className={styles.bio}>{author.bio}</p>}
+          {getAuthor(slug) && <p className={styles.note}>{t(locale, 'fictionalContributor')}</p>}
         </div>
       </div>
     </ListingPage>

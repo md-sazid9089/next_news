@@ -10,6 +10,7 @@ import { localizedCategories } from '@/i18n/content';
 import { brand } from '@/config/brand';
 import type {
   ActivityEntry,
+  AddedAuthor,
   AdPlacement,
   AdminArticle,
   AdminCategory,
@@ -340,6 +341,7 @@ export interface MockDatabase {
   homepage: HomepageConfig;
   settings: SiteSettings;
   activity: ActivityEntry[];
+  authors: AddedAuthor[];
 }
 
 export function createSeed(now = Date.now()): MockDatabase {
@@ -354,6 +356,7 @@ export function createSeed(now = Date.now()): MockDatabase {
     homepage: homepageConfig(now),
     settings: settings(),
     activity: activity(list, now),
+    authors: [],
   };
 }
 

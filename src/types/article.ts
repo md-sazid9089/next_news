@@ -35,6 +35,8 @@ export interface Article {
   category: string;
   subcategory?: string;
   authorId?: string;
+  /** Name of an author added in the newsroom; built-in authors are looked up by `authorId`. */
+  authorName?: string;
   image: ArticleImage;
   publishedAt: string;
   updatedAt?: string;

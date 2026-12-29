@@ -1,6 +1,6 @@
 import type { MockDatabase } from '@/admin/data/seed';
 import { PLACEMENTS } from '@/admin/data/seed';
-import type { ActivityEntry, AdminArticle, AdminCategory, AdminTag, Campaign, HomepageConfig, MediaAsset, SiteSettings } from '@/admin/types';
+import type { ActivityEntry, AddedAuthor, AdminArticle, AdminCategory, AdminTag, Campaign, HomepageConfig, MediaAsset, SiteSettings } from '@/admin/types';
 import { getCms, txReq, withWriteLock } from './client';
 
 /**
@@ -14,6 +14,7 @@ const LISTS = {
   tag: 'tags',
   campaign: 'campaigns',
   activity: 'activity',
+  author: 'authors',
 } as const;
 
 type ListKind = keyof typeof LISTS;
@@ -30,7 +31,7 @@ const ACTIVITY_LIMIT = 200;
 
 function idOf(kind: ListKind, item: unknown): string {
   const record = item as { id?: string; slug?: string };
-  return (kind === 'category' || kind === 'tag' ? record.slug : record.id)!;
+  return (kind === 'category' || kind === 'tag' || kind === 'author' ? record.slug : record.id)!;
 }
 
 function rowsOf(db: MockDatabase): Row[] {
@@ -157,13 +158,14 @@ export function applySchedule(article: AdminArticle, now = Date.now()): AdminArt
 }
 
 export async function loadDatabase(): Promise<MockDatabase> {
-  const [articles, media, categories, tags, campaigns, activity, homepage, settings] = await Promise.all([
+  const [articles, media, categories, tags, campaigns, activity, authors, homepage, settings] = await Promise.all([
     findRows('article'),
     findRows('media'),
     findRows('category'),
     findRows('tag'),
     findRows('campaign'),
     findRows('activity', ACTIVITY_LIMIT),
+    findRows('author'),
     readDoc<HomepageConfig>('homepage'),
     readDoc<SiteSettings>('settings'),
   ]);
@@ -177,6 +179,7 @@ export async function loadDatabase(): Promise<MockDatabase> {
     placements: PLACEMENTS,
     campaigns: data<Campaign>(campaigns),
     activity: data<ActivityEntry>(activity),
+    authors: data<AddedAuthor>(authors),
     homepage,
     settings,
   };

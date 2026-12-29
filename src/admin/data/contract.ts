@@ -16,6 +16,7 @@ import type {
   Paginated,
   SiteSettings,
 } from '../types';
+import type { AuthorOption } from '@/lib/authorNames';
 import type { attentionIssues } from '../utils';
 
 /** Uploads are stored in Postgres and sent through a serverless function, which caps request bodies at 4.5 MB. */
@@ -64,7 +65,9 @@ export interface AdminContentService {
   getSettings(): Promise<SiteSettings>;
   saveSettings(settings: SiteSettings): Promise<SiteSettings>;
   listActivity(limit?: number): Promise<ActivityEntry[]>;
-  listAuthors(): Promise<{ id: string; name: string }[]>;
+  listAuthors(): Promise<AuthorOption[]>;
+  /** Super Admins: adds a name to the author list. It is a credit only, never a sign-in account. */
+  createAuthor(name: string): Promise<AuthorOption>;
 }
 
 export interface ArticleRevision {

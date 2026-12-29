@@ -4,9 +4,8 @@ import { ArticleImage } from '@/components/common/ArticleImage';
 import { TextNewsCard } from '@/components/news/TextNewsCard';
 import { brand } from '@/config/brand';
 import { getAds } from '@/lib/ads';
-import { getAuthor } from '@/data/authors';
 import { getCategory } from '@/data/categories';
-import { localizeAuthor, localizeCategory } from '@/i18n/content';
+import { articleAuthor, localizeCategory } from '@/i18n/content';
 import type { Locale } from '@/i18n/config';
 import { t } from '@/i18n/messages';
 import { articleHref, categoryHref, sectionLabel } from '@/lib/articles';
@@ -20,8 +19,7 @@ import styles from './pages.module.css';
 
 /** Article detail: Editor's Pick rail, 736px reading column, ads and related stories. */
 export async function ArticlePage({ article, locale = 'en' }: { article: Article; locale?: Locale }) {
-  const baseAuthor = getAuthor(article.authorId);
-  const author = baseAuthor ? localizeAuthor(baseAuthor, locale) : undefined;
+  const author = articleAuthor(article, locale);
   const category = getCategory(article.category);
   const localizedCategory = category ? localizeCategory(category, locale) : undefined;
   const content = await getContent(locale);

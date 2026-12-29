@@ -40,6 +40,7 @@ Daily flow: **Journalist writes → Submit for review → Editor reviews → App
 - **Images.** `SmartImage` gives Cloudinary images a srcset of the fixed variants, so Vercel's optimiser never re-encodes them.
 - **Breaking news.** `article.breaking`. A save can only raise or withdraw `requested`. `setBreaking(id, active, expiresAt?)` (editors only) shows a published story in the banner under the header (`BreakingBanner`), optionally for up to 7 days. Changes go into activity history, and expiry refreshes pages like a scheduled go-live.
 - **Missing translations.** The Bangla site no longer shows the English story in place of a missing Bangla version. `/bn/...` shows a "not yet available in Bangla" notice that links to the English story. hreflang lists only published languages.
+- **Authors.** Built-in authors live in `src/data/authors.ts`; a Super Admin adds more from the Author field of the Article Editor (`createAuthor`, permission `author.create`). Added ones are `author:<id>` rows in `records` (no migration), are a credit only (never an account), and use one name on both language sites.
 - **Media deletion.** Refused while any article uses the image. The Cloudinary copy is destroyed with `invalidate=true` inside the write transaction, so a failed delete can be retried.
 
 ## 4. Important files
