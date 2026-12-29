@@ -30,7 +30,7 @@ Checked on 29 December 2026.
 | A 2 MB file shown 10,000 times | About 20 GB, no extra charge | About 20 GB: 20 of the 25 credits |
 | Space | 50 GB on the current plan; older Business plans keep their own limits | Shared credits |
 
-**Hostinger is the better place.** The site's own header banner is already an MP4 served this way: it answers partial requests (needed by Safari) and passes through Hostinger's CDN. The CDN keeps files for up to [two hours](https://www.hostinger.com/support/how-hostinger-cdn-caching-works/) by default.
+**Hostinger is the better place.** The site's own header banner is already an MP4 served this way: it answers partial requests (needed by Safari) and passes through Hostinger's CDN. The CDN did not keep a copy, though: the banner was a `MISS` on four requests in a row, so every new reader is served from the plan itself. That is one more reason to keep files small.
 
 Limits to respect: Hostinger does not support [streaming services](https://www.hostinger.com/support/1583684-is-streaming-supported-at-hostinger/) on web hosting, only media embedded in a site, and its terms do not allow using the plan as file storage for other sites. Keep only running advertisements there, as short files.
 
