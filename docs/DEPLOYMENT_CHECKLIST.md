@@ -15,7 +15,7 @@ Background and variable meanings: [HOSTINGER_MIGRATION.md](HOSTINGER_MIGRATION.m
 
 - [ ] `TNN_DEPLOY_ENV=preview`, and the other variables come from the preview template.
 - [ ] `DATABASE_URL` points at the Neon project `next-news-preview`. Confirm before any test that writes.
-- [ ] Pages carry `noindex`.
+- [ ] Pages carry `noindex` and `/robots.txt` blocks everyone.
 - [ ] Write tests use test stories only, and remove them.
 
 ## Production move
@@ -42,7 +42,7 @@ Checks after the switch:
 
 - [ ] `https://nextnews.online/news` answers 308 to `https://www.nextnews.online/news`.
 - [ ] Canonical links, `/sitemap.xml` and `/news-sitemap.xml` use `https://www.nextnews.online`.
-- [ ] `/robots.txt` comes from the app and disallows crawling while `TNN_ALLOW_INDEXING` is unset. On the temporary address Hostinger's CDN answers it instead.
+- [ ] `/robots.txt` allows `*` and `facebookexternalhit`, and an article has no `noindex`. Facebook's [Sharing Debugger](https://developers.facebook.com/tools/debug/) must show 200 for an article: a robots.txt block appears there as 403 although the server answers 200. On the temporary address Hostinger's CDN answers it instead.
 - [ ] The owner can sign in, and a small edit to a published story appears on the site within seconds.
 - [ ] "Forgot password" delivers an email.
 - [ ] The Statistics page counts new visits.

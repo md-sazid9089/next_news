@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { checkEnvironment } from '../../scripts/preflight.ts';
 import { resolveAdminBasePath } from '../../src/admin/paths.ts';
 import { publicChange } from '../../src/cms/publicView.ts';
-import { deployStage, isProductionStage, platformClientIp } from '../../src/config/deployment.ts';
+import { deployStage, indexingAllowed, isProductionStage, platformClientIp, robotsRules } from '../../src/config/deployment.ts';
 import { readStaffConfig } from '../../src/staff/config.ts';
 
 const HEX = 'a'.repeat(64);
@@ -35,6 +35,38 @@ describe('deployment stage', () => {
     assert.equal(readStaffConfig(env).email.transport, 'disabled');
     assert.equal(readStaffConfig(env).mailboxSecret, '');
     assert.equal(readStaffConfig({ ...env, TNN_DEPLOY_ENV: 'preview' }).email.transport, 'test');
+  });
+});
+
+describe('crawling', () => {
+  const live = { TNN_DEPLOY_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://www.example.com' };
+  const blocked = [{ userAgent: '*', disallow: '/' }];
+  const forAgent = (env: Record<string, string>, agent: string) => robotsRules(env).find((r) => r.userAgent.includes(agent));
+
+  it('is open on the public site without any optional variable', () => {
+    assert.equal(indexingAllowed(live), true);
+    assert.equal(forAgent(live, '*')?.disallow.includes('/api/'), true);
+    assert.equal(forAgent(live, '*')?.disallow.includes('/'), false);
+  });
+
+  it('keeps link previews working when the owner turns search indexing off', () => {
+    const env = { ...live, TNN_ALLOW_INDEXING: 'false' };
+    assert.equal(indexingAllowed(env), false);
+    assert.deepEqual(forAgent(env, '*'), blocked[0]);
+    assert.equal((forAgent(env, 'facebookexternalhit') as { allow?: string }).allow, '/');
+  });
+
+  it('blocks everyone on staging, undeclared servers and temporary addresses, whatever the switch says', () => {
+    for (const env of [
+      { ...live, TNN_DEPLOY_ENV: 'preview' },
+      { NEXT_PUBLIC_SITE_URL: 'https://www.example.com' },
+      { ...live, NEXT_PUBLIC_SITE_URL: 'https://example.hostingersite.com/' },
+      { VERCEL_ENV: 'preview' },
+    ]) {
+      const on: Record<string, string | undefined> = { ...env, TNN_ALLOW_INDEXING: 'true' };
+      assert.equal(indexingAllowed(on), false);
+      assert.deepEqual(robotsRules(on), blocked);
+    }
   });
 });
 

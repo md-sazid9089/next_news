@@ -11,7 +11,7 @@ import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEV_ADMIN_PATH, resolveAdminBasePath } from '../src/admin/paths.ts';
-import { DEPLOY_STAGES, deployStage } from '../src/config/deployment.ts';
+import { DEPLOY_STAGES, deployStage, indexingAllowed } from '../src/config/deployment.ts';
 import { readStaffConfig } from '../src/staff/config.ts';
 
 type Env = Record<string, string | undefined>;
@@ -62,6 +62,9 @@ export function checkEnvironment(env: Env) {
   if (!host) warnings.push('NEXT_PUBLIC_SITE_URL is not set: canonical links use the built-in production address.');
   if (stage === 'production' && TEMPORARY.test(host)) errors.push("NEXT_PUBLIC_SITE_URL is a provider's temporary address on a production deployment.");
   if (stage === 'preview' && has('TNN_ALLOW_INDEXING')) warnings.push('TNN_ALLOW_INDEXING has no effect on a preview deployment.');
+
+  if (stage === 'production' && !indexingAllowed(env)) warnings.push('Search engines are asked not to index this production site (TNN_ALLOW_INDEXING=false or a temporary address).');
+  if (!stage) warnings.push('TNN_DEPLOY_ENV is not set: robots.txt blocks search engines and link previews such as Facebook.');
 
   const cloud = (has('CLOUDINARY_CLOUD_NAME') || has('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME')) && has('CLOUDINARY_API_KEY') && has('CLOUDINARY_API_SECRET');
   if (!cloud) warnings.push('The CLOUDINARY_* variables are incomplete: uploaded photos will not load and uploads fail.');
