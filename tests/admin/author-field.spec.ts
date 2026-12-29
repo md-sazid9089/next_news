@@ -80,6 +80,55 @@ test('adds a Bangla name from the list, and finds built-in authors in Bangla', a
   expect(await authorNames(page.request)).not.toContain('half typed');
 });
 
+test('the second name typed after adding is credited on the other language site', async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto(`${ADMIN}/articles/new`);
+  const mark = tag();
+  const en = `Qa Bilingual ${mark}`;
+  const bn = `দ্বিভাষিক ${[...String(Date.now())].map((d) => String.fromCharCode(0x0995 + Number(d))).join('')}`;
+  const second = page.getByRole('textbox', { name: 'Author name in Bangla' });
+  // Built-in authors already have both names.
+  await expect(second).toHaveCount(0);
+  await field(page).fill(en);
+  await field(page).press('Enter');
+  await expect(second).toBeFocused();
+  await second.fill('Not Bangla');
+  await second.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'Bangla letters' })).toBeVisible();
+
+  // Publish first, so the second name must also refresh a page readers already have.
+  const authors = ((await (await post(page.request, 'listAuthors', [])).json()) as { result: { id: string; name: string }[] }).result;
+  const authorId = authors.find((a) => a.name === en)!.id;
+  const id = `qa${Date.now()}`;
+  const now = new Date().toISOString();
+  const version = (h: string) => ({ headline: h, excerpt: h, body: `<p>${h}</p>`, status: 'draft', updatedAt: now, seo: { metaTitle: h, metaDescription: h, slug: id, canonicalUrl: '', ogTitle: '', ogDescription: '', noIndex: false } });
+  const article = { id, type: 'news', category: 'news', tags: [], authorId, image: null, createdAt: now, updatedAt: now, origin: 'newsroom', versions: { en: version('QA bilingual'), bn: version('QA দ্বিভাষিক') } };
+  const reader = await browser.newContext();
+  try {
+    expect((await post(page.request, 'saveArticle', [article, 'QA'])).status()).toBe(200);
+    for (const lang of ['en', 'bn']) expect((await post(page.request, 'setVersionStatus', [id, lang, 'published'])).status()).toBe(200);
+    const pub = await reader.newPage();
+    const credit = async (url: string) => { await pub.goto(url); return pub.locator(`a[href$="/author/${authorId}"]`).first().textContent({ timeout: 2_000 }).catch(() => null); };
+    await expect.poll(() => credit(`/bn/news/news/${id}`), { timeout: 10_000 }).toBe(en);
+    await second.fill(bn);
+    await second.press('Enter');
+    await expect(page.getByText(`Saved: ${en} / ${bn}.`)).toBeVisible();
+    await expect.poll(() => credit(`/bn/news/news/${id}`), { timeout: 10_000 }).toBe(bn);
+    await pub.goto(`/bn/author/${authorId}`);
+    await expect(pub.getByRole('heading', { level: 1 })).toHaveText(bn);
+    await expect.poll(() => credit(`/en/news/news/${id}`), { timeout: 10_000 }).toBe(en);
+  } finally {
+    await post(page.request, 'deleteArticle', [id]);
+    await reader.close();
+  }
+  // Either name finds the author, and neither can be added again or given to someone else.
+  await field(page).fill(bn);
+  await expect(page.getByRole('option', { name: /Add author/ })).toHaveCount(0);
+  expect((await post(page.request, 'createAuthor', [bn])).status()).toBe(409);
+  expect((await post(page.request, 'setAuthorOtherName', [authorId, 'নাদিয়া রহমান'])).status()).toBe(409);
+  expect((await post(page.request, 'setAuthorOtherName', ['nadia-rahman', bn])).status()).toBe(404);
+});
+
 test('the server refuses empty, invalid and duplicate names, also when sent at the same moment', async ({ page }) => {
   await signIn(page);
   for (const bad of ['', '   ', '<script>', 42, null, { name: 'x' }]) expect((await post(page.request, 'createAuthor', [bad])).status(), JSON.stringify(bad)).toBe(400);
@@ -125,6 +174,7 @@ test('editors and journalists can choose but never add authors', async ({ page }
     await page.context().clearCookies();
     await signIn(page, role);
     expect((await post(page.request, 'createAuthor', ['Qa Forbidden'])).status()).toBe(403);
+    expect((await post(page.request, 'setAuthorOtherName', ['qa-forbidden', 'নিষেধ'])).status()).toBe(403);
     await page.goto(`${ADMIN}/articles/new`);
     await field(page).fill('Qa Forbidden');
     await expect(page.getByRole('option', { name: /Add author/ })).toHaveCount(0);

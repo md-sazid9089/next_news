@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { authorInitials, authorNameProblem, cleanAuthorName, findAuthor, newAuthorId, searchAuthors } from '../../src/lib/authorNames.ts';
+import { authorInitials, authorNameIn, authorNameProblem, cleanAuthorName, findAuthor, newAuthorId, otherNameProblem, searchAuthors } from '../../src/lib/authorNames.ts';
 
-const list = [{ id: 'nadia-rahman', name: 'Nadia Rahman', nameBn: 'নাদিয়া রহমান' }, { id: 'desk-report', name: 'TNN Desk', nameBn: 'TNN ডেস্ক' }];
+const list = [{ id: 'nadia-rahman', name: 'Nadia Rahman', otherName: 'নাদিয়া রহমান' }, { id: 'desk-report', name: 'TNN Desk', otherName: 'TNN ডেস্ক' }];
 
 test('empty, invisible, over-long and markup-like names are refused; English and Bangla names are accepted', () => {
   for (const bad of ['', '   ', '\u200b\ufeff', '...', '123', '<b>Nadia</b>', 'a'.repeat(81)]) assert.ok(authorNameProblem(bad), JSON.stringify(bad));
@@ -32,4 +32,19 @@ test('ids are URL-safe and never reuse one that is taken', () => {
 test('initials work in both scripts', () => {
   assert.equal(authorInitials('Md. Sazid Hasan'), 'MH');
   assert.equal(authorInitials('নাদিয়া রহমান'), 'নার');
+});
+
+test('each language site gets its own spelling, whichever was typed first', () => {
+  for (const a of [{ name: 'Sazid Hasan', otherName: 'সাজিদ হাসান' }, { name: 'সাজিদ হাসান', otherName: 'Sazid Hasan' }]) {
+    assert.equal(authorNameIn(a, 'en'), 'Sazid Hasan');
+    assert.equal(authorNameIn(a, 'bn'), 'সাজিদ হাসান');
+  }
+  assert.equal(authorNameIn({ name: 'Sazid Hasan' }, 'bn'), 'Sazid Hasan');
+  assert.equal(authorNameIn({ name: 'TNN Desk', otherName: 'TNN ডেস্ক' }, 'bn'), 'TNN ডেস্ক');
+});
+
+test('the second spelling must be in the other script', () => {
+  assert.equal(otherNameProblem('Sazid Hasan', 'সাজিদ হাসান'), null);
+  assert.equal(otherNameProblem('সাজিদ হাসান', 'Sazid Hasan'), null);
+  for (const [name, other] of [['Sazid Hasan', 'Sajid Hasan'], ['সাজিদ হাসান', 'সাজিদ'], ['Sazid Hasan', ' ']] as const) assert.ok(otherNameProblem(name, other), other);
 });

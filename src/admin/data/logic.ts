@@ -1,8 +1,9 @@
 import { authors } from '@/data/authors';
 import { localizeAuthor } from '@/i18n/content';
-import { authorNameProblem, cleanAuthorName, findAuthor, newAuthorId, type AuthorOption } from '@/lib/authorNames';
+import { authorNameProblem, cleanAuthorName, findAuthor, newAuthorId, otherNameProblem, type AuthorOption } from '@/lib/authorNames';
 import type {
   ActivityAction,
+  AddedAuthor,
   AdminArticle,
   ArticleQuery,
   ArticleStatus,
@@ -48,9 +49,10 @@ function validateArticle(a: AdminArticle) {
 export function createAdminService(db: MockDatabase): Omit<AdminContentService, 'uploadMedia' | 'listRevisions' | 'listNotifications'> {
   const database = () => db;
   const latency = async <T,>(...[result]: [() => T, { read: boolean }?]): Promise<T> => result();
+  const addedOption = (a: AddedAuthor): AuthorOption => ({ id: a.slug, name: a.name, ...(a.otherName ? { otherName: a.otherName } : {}), added: true });
   const authorOptions = (): AuthorOption[] => [
-    ...authors.map((a) => ({ id: a.slug, name: a.name, nameBn: localizeAuthor(a, 'bn').name })),
-    ...database().authors.map((a) => ({ id: a.slug, name: a.name })),
+    ...authors.map((a) => ({ id: a.slug, name: a.name, otherName: localizeAuthor(a, 'bn').name })),
+    ...database().authors.map(addedOption),
   ];
   function log(action: ActivityAction, target: string, detail: string, targetId?: string, lang?: Lang) {
     db.activity.unshift({ id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, at: new Date().toISOString(), action, target, targetId, lang, detail });
@@ -334,7 +336,20 @@ export function createAdminService(db: MockDatabase): Omit<AdminContentService, 
     const slug = newAuthorId(name, new Set(list.map((a) => a.id)), Math.random().toString(36).slice(2, 10));
     database().authors.push({ slug, name, createdAt: new Date().toISOString() });
     log('taxonomy', name, 'Author added');
-    return { id: slug, name };
+    return { id: slug, name, added: true };
+  }, { read: false }),
+
+  setAuthorOtherName: (id, raw) => latency(() => {
+    const author = database().authors.find((a) => a.slug === id);
+    if (!author) throw new AdminServiceError('Only authors added in the newsroom can be changed.', 'not-found');
+    const problem = otherNameProblem(author.name, raw);
+    if (problem) throw new AdminServiceError(problem, 'validation');
+    const otherName = cleanAuthorName(raw);
+    const clash = findAuthor(authorOptions().filter((a) => a.id !== id), otherName);
+    if (clash) throw new AdminServiceError(`${otherName} is already the name of another author (${clash.name}).`, 'conflict');
+    author.otherName = otherName;
+    log('taxonomy', author.name, `Author also written ${otherName}`);
+    return addedOption(author);
   }, { read: false }),
   };
 }

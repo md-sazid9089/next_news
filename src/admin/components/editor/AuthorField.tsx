@@ -2,8 +2,8 @@
 
 import { Plus } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { MAX_AUTHOR_NAME, authorNameProblem, cleanAuthorName, findAuthor, searchAuthors, type AuthorOption } from '@/lib/authorNames';
-import { Field, TextInput } from '../ui';
+import { MAX_AUTHOR_NAME, authorNameProblem, cleanAuthorName, findAuthor, isBanglaName, otherNameProblem, searchAuthors, type AuthorOption } from '@/lib/authorNames';
+import { Button, Field, TextInput } from '../ui';
 import ed from './editor.module.css';
 
 const ADD = 'add';
@@ -141,7 +141,7 @@ export function AuthorField({ authors, value, selectedName, onSelect, onCreate }
               {matches.map((a) => (
                 <li key={a.id} id={`${listId}-${a.id}`} role="option" aria-selected={a.id === value} data-active={active === a.id || undefined} onClick={() => choose(a.id)}>
                   {a.name}
-                  {a.nameBn && <span lang="bn">{a.nameBn}</span>}
+                  {a.otherName && <span lang={isBanglaName(a.otherName) ? 'bn' : 'en'}>{a.otherName}</span>}
                 </li>
               ))}
               {canAdd && (
@@ -152,6 +152,60 @@ export function AuthorField({ authors, value, selectedName, onSelect, onCreate }
             </ul>
             {problem && onCreate ? <p>{problem}</p> : !rows.length && <p>No matching author. A Super Admin can add new ones.</p>}
           </div>
+        </div>
+      )}
+    </Field>
+  );
+}
+
+/**
+ * Second spelling of an author added in the newsroom: Bangla for an English name and the other way round. Each language
+ * site then shows its own. Mount with a `key` of the author's id. Saved at once, apart from the article.
+ */
+export function AuthorOtherName({ author, autoFocus, onSave }: { author: AuthorOption; autoFocus: boolean; onSave: (otherName: string) => Promise<void> }) {
+  const [text, setText] = useState(author.otherName ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const other = isBanglaName(author.name) ? 'English' : 'Bangla';
+  const changed = cleanAuthorName(text) !== (author.otherName ?? '');
+
+  const save = async () => {
+    if (saving || !changed) return;
+    const problem = otherNameProblem(author.name, text);
+    setError(problem);
+    if (problem) return;
+    setSaving(true);
+    try {
+      await onSave(cleanAuthorName(text));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The name could not be saved. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Field label={`Author name in ${other}`} error={error} hint={author.otherName ? `Shown on the ${other} site.` : `Until you add it, the ${other} site shows “${author.name}”.`}>
+      {(p) => (
+        <div className={ed.otherName}>
+          <TextInput
+            {...p}
+            lang={other === 'Bangla' ? 'bn' : 'en'}
+            autoFocus={autoFocus}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            maxLength={MAX_AUTHOR_NAME * 2}
+            readOnly={saving}
+            value={text}
+            onChange={(e) => { setText(e.target.value); setError(null); }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              void save();
+            }}
+          />
+          <Button onClick={save} busy={saving} disabled={saving || !changed}>Save name</Button>
         </div>
       )}
     </Field>

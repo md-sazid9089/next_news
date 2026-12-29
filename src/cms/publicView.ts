@@ -1,4 +1,4 @@
-import type { AdminArticle } from '@/admin/types';
+import type { AddedAuthor, AdminArticle } from '@/admin/types';
 
 /**
  * What readers can see of one record. A newsroom write only needs to expire the public pages when this changes, so
@@ -8,6 +8,8 @@ import type { AdminArticle } from '@/admin/types';
 export function publicView(key: string, json: string | undefined): string {
   if (json === undefined) return '';
   if (key.startsWith('campaign:') || key === 'doc:settings') return json;
+  // A new author is on no story yet; its second spelling, added later, may already be.
+  if (key.startsWith('author:')) return (JSON.parse(json) as AddedAuthor).otherName ?? '';
   if (!key.startsWith('article:')) return '';
   const a = JSON.parse(json) as AdminArticle;
   const versions = Object.entries(a.versions).filter(([, v]) => v?.status === 'published' || v?.status === 'scheduled');

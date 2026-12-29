@@ -23,7 +23,7 @@ const METHODS: Record<Method, 'read' | 'write'> = {
   listQueue: 'read', listMedia: 'read', updateMedia: 'write', deleteMedia: 'write', listCategories: 'read', saveCategory: 'write',
   deleteCategory: 'write', listTags: 'read', saveTag: 'write', deleteTag: 'write', listPlacements: 'read', listCampaigns: 'read',
   saveCampaign: 'write', deleteCampaign: 'write', getHomepage: 'read', saveHomepage: 'write', getAnalytics: 'read', getSettings: 'read',
-  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', createAuthor: 'write', listRevisions: 'read', listNotifications: 'read', setBreaking: 'write',
+  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', createAuthor: 'write', setAuthorOtherName: 'write', listRevisions: 'read', listNotifications: 'read', setBreaking: 'write',
 };
 
 export function isMethod(value: unknown): value is Method {
@@ -165,6 +165,9 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
     case 'createAuthor':
       if (!str(first, 500)) throw invalid('author name');
       return [first];
+    case 'setAuthorOtherName':
+      if (!str(first, 80) || !SLUG.test(first) || !str(second, 500)) throw invalid('author name');
+      return [first, second];
     case 'setBreaking':
       if (typeof first !== 'string' || !ID.test(first) || typeof second !== 'boolean' || (args[2] !== undefined && !isDate(args[2]))) throw invalid('request');
       return [first, second, args[2]];
