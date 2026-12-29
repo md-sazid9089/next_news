@@ -18,7 +18,7 @@
     "test": "playwright test",
     "test:visual": "node tests/visual/capture.mjs",
     "test:unit": "node --test tests/unit/",
-    "test:integration": "payload run tests/integration/staff-auth.ts",
+    "test:integration": "payload run tests/integration/staff-auth.ts && payload run tests/integration/newsroom-writes.ts",
     "staff:admin": "payload run scripts/staff-admin.ts",
     "media:migrate": "payload run scripts/migrate-media.ts",
     "db:migrate": "payload migrate",

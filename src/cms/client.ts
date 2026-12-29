@@ -6,11 +6,17 @@ export function hasDatabase(): boolean {
   return Boolean((process.env.DATABASE_URL || process.env.POSTGRES_URL) && process.env.PAYLOAD_SECRET);
 }
 
-const attached = globalThis as unknown as { __tnnPoolAttached?: boolean };
+const attached = globalThis as unknown as { __tnnPoolAttached?: boolean; __tnnPoolWatched?: unknown };
 
 export async function getCms(): Promise<Payload> {
   const [{ getPayload }, { default: config }] = await Promise.all([import('payload'), import('@/payload.config')]);
   const payload = await getPayload({ config });
+  const { pool: idle } = payload.db as unknown as { pool?: { on(event: 'error', listener: (error: Error) => void): void } };
+  if (idle && attached.__tnnPoolWatched !== idle) {
+    // The database may close an idle connection. The pool replaces it; without a listener the error would stop the server.
+    idle.on('error', (error) => console.warn('Idle database connection closed:', error.message));
+    attached.__tnnPoolWatched = idle;
+  }
   if (!attached.__tnnPoolAttached && process.env.VERCEL) {
     // Lets Vercel Fluid compute close idle connections before an instance is suspended.
     const pool = (payload.db as unknown as { pool?: Parameters<typeof import('@vercel/functions').attachDatabasePool>[0] }).pool;

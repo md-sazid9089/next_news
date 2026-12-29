@@ -119,6 +119,7 @@ test('mobile toolbar keeps the essentials and tucks the rest behind More', async
 });
 
 test('a photo uploaded in the Media Library goes straight to Cloudinary and stays private until published', async () => {
+  test.skip(process.env.E2E_CLOUDINARY !== '1', 'Uses the real Cloudinary account; set E2E_CLOUDINARY=1 to run it');
   test.skip(!(await call(editor, 'mediaUploadTicket', ['image/jpeg', 1_000])).result, 'The server under test has no Cloudinary account');
   await editor.goto(`${ADMIN}/media`);
   const name = `qa-body-${stamp}.jpg`;

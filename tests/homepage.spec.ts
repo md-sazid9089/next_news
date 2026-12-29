@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Uploaded photos do not load during tests: `playwright.config.ts` blocks Cloudinary. */
+const CLOUD = /cloudinary\.com|\/img\/cl-/;
+
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) > 1024;
 
 test.describe('homepage', () => {
   test('renders every section in reference order without console errors or overflow', async ({ page }) => {
     const errors: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    page.on('console', (m) => m.type() === 'error' && !CLOUD.test(m.location().url) && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
     const order = ['Top News', 'Spotlight', 'Opinion', 'Business', 'Sports', 'Entertainment', 'Feature', 'News From Your Area', 'In Case You Missed It', 'In Pictures'];
@@ -25,8 +28,8 @@ test.describe('homepage', () => {
     expect(overflow).toBeLessThanOrEqual(0);
     // Every image on the page decodes.
     await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } });
-    const broken = await page.evaluate(() => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.src));
-    expect(broken).toEqual([]);
+    const broken = await page.evaluate(() => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.currentSrc || i.src));
+    expect(broken.filter((src) => !CLOUD.test(src))).toEqual([]);
     expect(errors).toEqual([]);
   });
 

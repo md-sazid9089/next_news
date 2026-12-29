@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Uploaded photos do not load during tests: `playwright.config.ts` blocks Cloudinary. */
+const CLOUD = /cloudinary\.com|\/img\/cl-/;
+
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) > 1024;
 const switchLink = (page: Page) => page.getByTestId('language-switch').locator('visible=true').first();
 
@@ -19,7 +22,7 @@ test.describe('English–Bangla language toggle', () => {
   test('switching translates the whole homepage and back again', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    page.on('console', (m) => m.type() === 'error' && !CLOUD.test(m.location().url) && errors.push(m.text()));
     await page.goto('/');
     await switchLink(page).click();
     await expect(page).toHaveURL(/\/bn$/);

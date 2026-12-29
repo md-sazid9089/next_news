@@ -27,7 +27,9 @@ const noPayloadEmail: EmailAdapter = () => ({
 export default buildConfig({
   secret,
   db: postgresAdapter({
-    pool: { connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 20_000, idleTimeoutMillis: 30_000 },
+    // A new connection costs about seven round trips to Neon, so one long-running server keeps idle ones for four minutes,
+    // less than the five after which Neon suspends. Idle connections do not keep Neon awake.
+    pool: { connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 20_000, idleTimeoutMillis: process.env.VERCEL ? 30_000 : 240_000, keepAlive: true },
     push: false,
     migrationDir: path.resolve(process.cwd(), 'src/migrations'),
   }),

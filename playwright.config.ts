@@ -4,6 +4,12 @@ import { existsSync } from 'node:fs';
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
 
 /**
+ * Routine tests never reach Cloudinary, whose free allowance the live site shares, even when the server under test shows
+ * uploaded photos. E2E_CLOUDINARY=1 allows it, for the upload test only.
+ */
+const offline = process.env.E2E_CLOUDINARY === '1' ? [] : ['--host-resolver-rules=MAP *.cloudinary.com ~NOTFOUND'];
+
+/**
  * Tests run against an already running server (the managed dev server in
  * Figma Make, or `pnpm dev` / `pnpm start` locally). Override with BASE_URL.
  */
@@ -16,7 +22,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: process.env.BASE_URL ?? 'http://localhost:3000',
-    launchOptions: { executablePath, args: ['--no-sandbox'] },
+    launchOptions: { executablePath, args: ['--no-sandbox', ...offline] },
   },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
