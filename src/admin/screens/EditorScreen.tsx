@@ -5,7 +5,7 @@ import { RevisionHistory, SharePanel } from '../components/editor/PublishTools';
 import { useRouter } from 'next/navigation';
 import { brand } from '@/config/brand';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { AuthorField } from '../components/editor/AuthorField';
+import { AuthorField, AuthorOtherName } from '../components/editor/AuthorField';
 import { ArticlePreview } from '../components/editor/ArticlePreview';
 import { MediaPicker } from '../components/editor/MediaPicker';
 import { RichTextEditor } from '../components/editor/RichTextEditor';
@@ -15,7 +15,7 @@ import { AdminLink } from '../components/shell/AdminLink';
 import {
   Badge, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, Notice, PageHeader, Select, StatusBadge, Tabs, TextArea, TextInput, statusLabel, ui, useToast,
 } from '../components/ui';
-import { findAuthor, type AuthorOption } from '@/lib/authorNames';
+import { authorNameIn, findAuthor, type AuthorOption } from '@/lib/authorNames';
 import { AdminServiceError, adminService, blankArticle, blankVersion, staffImageSrc } from '../data/service';
 import { useAsync } from '../hooks/useAsync';
 import { LANGS, LANG_LABEL, type AdminArticle, type AdminCategory, type AdminTag, type ArticleStatus, type ArticleVersion, type Lang } from '../types';
@@ -109,6 +109,8 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
   const [scheduleAt, setScheduleAt] = useState('');
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [removeLang, setRemoveLang] = useState<Lang | null>(null);
+  /** The author added last: its second-name field takes the focus, so both names can be typed in one go. */
+  const [justAdded, setJustAdded] = useState<string | null>(null);
   const [authors, setAuthors] = useState(data.authors);
   const [tagInput, setTagInput] = useState('');
   const [isSaved, setIsSaved] = useState(!isNew);
@@ -254,17 +256,19 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     toast('English and Bangla versions published.');
   });
 
-  const creditName = authors.find((a) => a.id === draft.authorId)?.name ?? authorName(draft.authorId);
+  const author = authors.find((a) => a.id === draft.authorId);
+  const creditName = author?.name ?? authorName(draft.authorId);
 
   /** Stores a new author at once and credits it. Only `authorId` of the draft changes, so unsaved text is untouched. */
   const createAuthor = async (name: string) => {
     // Holds back saving meanwhile: a save that finished later would put the previous author back.
     setBusy('author');
     try {
-      const author = await adminService.createAuthor(name);
-      setAuthors((list) => [...list, author]);
-      update({ authorId: author.id });
-      toast(`${author.name} added to the author list.`);
+      const created = await adminService.createAuthor(name);
+      setAuthors((list) => [...list, created]);
+      update({ authorId: created.id });
+      setJustAdded(created.id);
+      toast(`${created.name} added to the author list.`);
     } catch (err) {
       if (!(err instanceof AdminServiceError) || err.code !== 'conflict') throw err;
       // Someone added the same name after this page loaded: use theirs.
@@ -277,6 +281,12 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     } finally {
       setBusy(null);
     }
+  };
+
+  const saveOtherName = async (id: string, otherName: string) => {
+    const updated = await adminService.setAuthorOtherName(id, otherName);
+    setAuthors((list) => list.map((a) => (a.id === id ? updated : a)));
+    toast(`Saved: ${updated.name} / ${updated.otherName}.`);
   };
 
   const addTag = (slug: string) => {
@@ -591,6 +601,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
                 {(p) => <TextInput {...p} value={draft.prefix ?? ''} onChange={(e) => update({ prefix: e.target.value || undefined })} />}
               </Field>
               <AuthorField authors={authors} value={draft.authorId} selectedName={creditName} onSelect={(authorId) => update({ authorId })} onCreate={can('author.create') ? createAuthor : undefined} />
+              {author?.added && can('author.create') && <AuthorOtherName key={author.id} author={author} autoFocus={justAdded === author.id} onSave={(name) => saveOtherName(author.id, name)} />}
               <Field label="Tags">
                 {(p) => (
                   <Select {...p} value={tagInput} onChange={(e) => addTag(e.target.value)}>
@@ -663,7 +674,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
           </div>
         </div>
         <div className={`${ed.previewFrame} ${previewDevice === 'mobile' ? ed.previewFrameMobile : ''}`}>
-          {preview && <ArticlePreview article={prepared(draft)} lang={preview} categoryLabel={preview === 'bn' ? category?.nameBn ?? draft.category : category?.name ?? draft.category} author={creditName} />}
+          {preview && <ArticlePreview article={prepared(draft)} lang={preview} categoryLabel={preview === 'bn' ? category?.nameBn ?? draft.category : category?.name ?? draft.category} author={author ? authorNameIn(author, preview) : creditName} />}
         </div>
       </Modal>
 

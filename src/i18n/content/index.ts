@@ -74,7 +74,7 @@ export function localizeAuthor(author: Author, locale: Locale): Author {
   return bn ? { ...author, ...bn } : author;
 }
 
-/** The credit line of a story, or undefined when its author is unknown. Added authors have one name for both languages. */
+/** The credit line of a story, or undefined when its author is unknown. `authorName` is already in the site's language. */
 export function articleAuthor(article: Article, locale: Locale): Pick<Author, 'slug' | 'name'> | undefined {
   const builtIn = getAuthor(article.authorId);
   if (builtIn) return localizeAuthor(builtIn, locale);

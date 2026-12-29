@@ -8,10 +8,10 @@ import { useAdmin } from '../components/shell/AdminContext';
 import { Button, ButtonLink, Card, EmptyState, ErrorState, LoadingRows, Notice, PageHeader, StatusBadge, Tabs } from '../components/ui';
 import { adminService } from '../data/service';
 import { useAsync } from '../hooks/useAsync';
-import { useAuthorName } from '../hooks/useAuthorName';
 import { LANGS, LANG_LABEL, type Lang } from '../types';
+import { authorNameIn } from '@/lib/authorNames';
 import { headlineOf } from '../utils';
-import { categoryName } from './lookups';
+import { authorName, categoryName } from './lookups';
 import s from './screens.module.css';
 
 export function PreviewScreen({ id }: { id: string }) {
@@ -19,13 +19,15 @@ export function PreviewScreen({ id }: { id: string }) {
   const [lang, setLang] = useState<Lang>('en');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const article = useAsync(() => adminService.getArticle(id), [id]);
-  const authorName = useAuthorName(article.data ? [article.data.authorId] : []);
+  // Names are a convenience here: if they cannot load, the built-in name or the id is shown instead.
+  const authors = useAsync(() => adminService.listAuthors().catch(() => []), []);
   const cats = useAsync(() => adminService.listCategories(), []);
 
   if (article.error) return <Card><ErrorState error={article.error} onRetry={article.reload} /></Card>;
   if (article.loading) return <Card><LoadingRows rows={6} label="Loading preview" /></Card>;
   if (!article.data) return <Card><EmptyState title="Article not found" action={<ButtonLink href={href('/articles')} variant="primary">Back to articles</ButtonLink>} /></Card>;
   const a = article.data;
+  const author = authors.data?.find((x) => x.id === a.authorId);
   const cat = cats.data?.find((c) => c.slug === a.category);
   return (
     <>
@@ -45,7 +47,7 @@ export function PreviewScreen({ id }: { id: string }) {
           </div>
         </div>
         <div className={`${ed.previewFrame} ${device === 'mobile' ? ed.previewFrameMobile : ''}`} id="preview-lang-panel" role="tabpanel">
-          <ArticlePreview article={a} lang={lang} categoryLabel={lang === 'bn' ? cat?.nameBn ?? categoryName(a.category) : categoryName(a.category)} author={authorName(a.authorId)} />
+          <ArticlePreview article={a} lang={lang} categoryLabel={lang === 'bn' ? cat?.nameBn ?? categoryName(a.category) : categoryName(a.category)} author={author ? authorNameIn(author, lang) : authorName(a.authorId)} />
         </div>
       </div>
     </>

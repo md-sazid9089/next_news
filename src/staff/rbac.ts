@@ -66,6 +66,7 @@ export const METHOD_PERMISSIONS: Record<string, Permission> = {
   getArticle: 'content.read',
   listAuthors: 'content.read',
   createAuthor: 'author.create',
+  setAuthorOtherName: 'author.create',
   listCategories: 'content.read',
   listTags: 'content.read',
   listMedia: 'content.read',

@@ -68,6 +68,8 @@ export interface AdminContentService {
   listAuthors(): Promise<AuthorOption[]>;
   /** Super Admins: adds a name to the author list. It is a credit only, never a sign-in account. */
   createAuthor(name: string): Promise<AuthorOption>;
+  /** Super Admins: sets how an added author's name is written on the other language site. */
+  setAuthorOtherName(id: string, otherName: string): Promise<AuthorOption>;
 }
 
 export interface ArticleRevision {

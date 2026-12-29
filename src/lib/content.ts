@@ -15,7 +15,7 @@ import type { Locale } from '@/i18n/config';
 import { sectionLabel, sortByDate } from '@/lib/articles';
 import { expireAt } from '@/lib/pageTtl';
 import { getAuthor } from '@/data/authors';
-import { authorInitials } from '@/lib/authorNames';
+import { authorInitials, authorNameIn } from '@/lib/authorNames';
 import type { Article, Author } from '@/types/article';
 
 const SECTION_ORDER = ['masthead', 'top-news', 'lead', 'carousel', 'supporting', 'campaign', 'spotlight', 'columns', 'feature', 'regional', 'editors-pick', 'multimedia', 'missed', 'pictures'];
@@ -48,8 +48,8 @@ interface Dataset {
   en: Article[];
   bn: Article[];
   home: HomepageConfig | null;
-  /** Authors added in the newsroom, id to name. */
-  addedAuthors: ReadonlyMap<string, string>;
+  /** Authors added in the newsroom, by id. */
+  addedAuthors: ReadonlyMap<string, AddedAuthor>;
   /** When the next scheduled version goes live (ms since epoch), if any. */
   nextGoLive?: number;
 }
@@ -72,6 +72,7 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string, addedAuthors:
       }
     : { src: FALLBACK_IMAGE, alt: '' };
   const breaking = Boolean(record.breaking?.active && (!record.breaking.expiresAt || Date.parse(record.breaking.expiresAt) > Date.now()));
+  const added = addedAuthors.get(record.authorId);
   const base: Article = {
     id: record.id,
     ...(breaking ? { breaking: true } : {}),
@@ -82,7 +83,7 @@ function toArticle(record: AdminArticle, lang: Lang, slug: string, addedAuthors:
     category: record.category,
     subcategory: record.subcategory || undefined,
     authorId: record.authorId,
-    authorName: addedAuthors.get(record.authorId),
+    authorName: added && authorNameIn(added, lang),
     image,
     publishedAt: version.publishedAt ?? version.updatedAt,
     updatedAt: version.updatedAt,
@@ -111,7 +112,7 @@ function withRelated(list: Article[]): Article[] {
 
 async function loadFromDatabase(): Promise<Dataset> {
   const [rows, home, authorRows] = await Promise.all([findRows('article'), sharedDoc<HomepageConfig>('homepage-live'), findRows('author')]);
-  const addedAuthors = new Map(authorRows.map((r) => r.data as AddedAuthor).map((a) => [a.slug, a.name]));
+  const addedAuthors = new Map(authorRows.map((r) => r.data as AddedAuthor).map((a) => [a.slug, a]));
   const en: Article[] = [];
   const bn: Article[] = [];
   const used = new Set<string>();
@@ -225,7 +226,8 @@ export const getContent = cache(async (locale: Locale) => {
     author: (slug: string): Author | undefined => {
       const builtIn = getAuthor(slug);
       if (builtIn) return localizeAuthor(builtIn, locale);
-      const name = data.addedAuthors.get(slug);
+      const added = data.addedAuthors.get(slug);
+      const name = added && authorNameIn(added, locale);
       return name ? { slug, name, role: '', bio: '', initials: authorInitials(name) } : undefined;
     },
     byAuthor: (authorSlug: string) => latest.filter((a) => a.authorId === authorSlug),

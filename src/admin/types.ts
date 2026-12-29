@@ -59,6 +59,8 @@ export interface FeaturedImage {
 export interface AddedAuthor {
   slug: string;
   name: string;
+  /** The name in the other script; see `authorNameIn`. */
+  otherName?: string;
   createdAt: string;
 }
 

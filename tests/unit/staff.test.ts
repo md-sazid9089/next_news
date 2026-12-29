@@ -146,7 +146,7 @@ describe('RBAC', () => {
   });
 
   it('maps every newsroom method to a permission', () => {
-    const methods = ['getDashboard', 'listArticles', 'getArticle', 'saveArticle', 'setVersionStatus', 'deleteArticle', 'listQueue', 'listMedia', 'uploadMedia', 'updateMedia', 'deleteMedia', 'listCategories', 'saveCategory', 'deleteCategory', 'listTags', 'saveTag', 'deleteTag', 'listPlacements', 'listCampaigns', 'saveCampaign', 'deleteCampaign', 'getHomepage', 'saveHomepage', 'getAnalytics', 'getSettings', 'saveSettings', 'listActivity', 'listAuthors', 'createAuthor'];
+    const methods = ['getDashboard', 'listArticles', 'getArticle', 'saveArticle', 'setVersionStatus', 'deleteArticle', 'listQueue', 'listMedia', 'uploadMedia', 'updateMedia', 'deleteMedia', 'listCategories', 'saveCategory', 'deleteCategory', 'listTags', 'saveTag', 'deleteTag', 'listPlacements', 'listCampaigns', 'saveCampaign', 'deleteCampaign', 'getHomepage', 'saveHomepage', 'getAnalytics', 'getSettings', 'saveSettings', 'listActivity', 'listAuthors', 'createAuthor', 'setAuthorOtherName'];
     for (const m of methods) assert.ok(METHOD_PERMISSIONS[m], m);
   });
 
@@ -160,7 +160,7 @@ describe('RBAC', () => {
     assert.equal(methodAllowed('EDITOR', 'saveHomepage'), true);
     assert.equal(methodAllowed('EDITOR', 'saveCampaign'), false);
     assert.equal(methodAllowed('EDITOR', 'saveSettings'), false);
-    assert.deepEqual((['JOURNALIST', 'EDITOR', 'SUPER_ADMIN'] as const).map((r) => methodAllowed(r, 'createAuthor')), [false, false, true]);
+    for (const m of ['createAuthor', 'setAuthorOtherName']) assert.deepEqual((['JOURNALIST', 'EDITOR', 'SUPER_ADMIN'] as const).map((r) => methodAllowed(r, m)), [false, false, true], m);
     assert.equal(can('EDITOR', 'staff.manage'), false);
     assert.equal(can('SUPER_ADMIN', 'staff.manage'), true);
     assert.equal(can('SUPER_ADMIN', 'keys.manage'), true);
