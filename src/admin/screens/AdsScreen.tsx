@@ -1,6 +1,6 @@
 'use client';
 import { VideoAd } from '@/components/common/VideoAd';
-import { isVideo, validDestination, youtubeId } from '@/lib/videoAds';
+import { isVideo, validDestination, videoSource, youtubeId } from '@/lib/videoAds';
 import { Pause, Pencil, Play, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CampaignBadge, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, PageHeader, Select, Stat, Switch, Tabs, TextInput, ui, useToast } from '../components/ui';
@@ -170,7 +170,7 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
   const toast = useToast();
   const [c, setC] = useState(initial);
   const video = isVideo(c.placementId);
-  const videoId = youtubeId(c.youtubeUrl);
+  const source = videoSource(c);
   const [bangla, setBangla] = useState(false);
   const [start, setStart] = useState(toDhakaInput(initial.startsAt));
   const [end, setEnd] = useState(toDhakaInput(initial.endsAt));
@@ -205,7 +205,8 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
     if (!c.advertiser.trim()) e.advertiser = 'Advertiser is required.';
     if (!/^https:\/\/[^\s]+\.[^\s]+/.test(c.href)) e.href = 'Use a full https:// URL.';
     if (!video && !c.creativeSrc) e.creative = 'Choose or upload an image.';
-    if (video && !videoId) e.youtubeUrl = 'Enter a YouTube watch, share, embed, live or Shorts URL using https.';
+    if (video && !source) e.videoUrl = 'Enter a direct https:// link ending in .mp4, or a YouTube watch, share, embed, live or Shorts link.';
+    if (video && source?.kind === 'mp4' && !c.creativeSrc) e.creative = 'Choose or upload an image to show when the video cannot play.';
     if (video && !validDestination(c.href)) e.href = 'Use a full https:// URL.';
     const startsAt = fromDhakaInput(start);
     const endsAt = fromDhakaInput(end);
@@ -226,6 +227,16 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
     }
   };
 
+  const creative = (
+    <>
+      <Field label={video ? 'Fallback image' : 'Creative'} required={video && source?.kind === 'mp4'} error={errors.creative} hint={video ? 'Shown while the video loads and whenever it cannot play. 16:9 fits best.' : 'JPEG, PNG, GIF, WebP or AVIF. Animated GIF and WebP keep playing on the site.'}>{(p) => <Select {...p} value={c.creativeSrc} onChange={(e) => setC({ ...c, creativeSrc: e.target.value })}>{video && <option value="">None</option>}{options.map((src) => <option key={src} value={src}>{src.startsWith('/img/') ? `Uploaded ${src.split('/')[2]!.slice(3, 11)}` : src.split('/').pop()}</option>)}</Select>}</Field>
+      <div style={{ alignSelf: 'end' }}>
+        <input ref={fileInput} type="file" accept={IMAGE_MIME.join(',')} hidden onChange={(e) => upload(e.target.files?.[0])} data-testid="creative-upload" />
+        <Button icon={<Upload size={15} aria-hidden />} busy={uploading} onClick={() => fileInput.current?.click()}>Upload creative</Button>
+      </div>
+    </>
+  );
+
   const close = () => (dirty ? setConfirmClose(true) : onClose());
   return (
     <>
@@ -233,23 +244,23 @@ function CampaignForm({ initial, placements, creatives, onClose, onSaved }: { in
         <div className={ui.formGrid}>
           <Field label="Campaign name" required error={errors.name}>{(p) => <TextInput {...p} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} data-autofocus />}</Field>
           <Field label="Advertiser" required error={errors.advertiser}>{(p) => <TextInput {...p} value={c.advertiser} onChange={(e) => setC({ ...c, advertiser: e.target.value })} />}</Field>
-          <Field label="Placement" required>{(p) => <Select {...p} disabled={uploading} value={c.placementId} onChange={(e) => setC({ ...c, placementId: e.target.value, creativeSrc: c.creativeSrc || options[0] || '' })}>{placements.map((pl) => <option key={pl.id} value={pl.id}>{pl.name} · {pl.size}</option>)}</Select>}</Field>
+          <Field label="Placement" required>{(p) => <Select {...p} disabled={uploading} value={c.placementId} onChange={(e) => setC({ ...c, placementId: e.target.value, creativeSrc: isVideo(e.target.value) ? (video ? c.creativeSrc : '') : c.creativeSrc || options[0] || '' })}>{placements.map((pl) => <option key={pl.id} value={pl.id}>{pl.name} · {pl.size}</option>)}</Select>}</Field>
           {video ? <>
             <Field label="Advertiser (Bangla)" hint="Optional. Defaults to the advertiser above.">{(p) => <TextInput {...p} maxLength={200} value={c.advertiserBn ?? ''} onChange={(e) => setC({ ...c, advertiserBn: e.target.value })} />}</Field>
-            <Field label="YouTube URL" className={ui.full} required error={errors.youtubeUrl} hint="Use an embeddable video. Confirm playback in the preview before activation.">{(p) => <TextInput {...p} type="url" maxLength={500} value={c.youtubeUrl ?? ''} onChange={(e) => setC({ ...c, youtubeUrl: e.target.value.trim() })} />}</Field>
+            <Field label="Video URL" className={ui.full} required error={errors.videoUrl} hint="A direct link to an .mp4 file plays as a silent looping banner. A YouTube link plays in YouTube’s own player. Confirm playback in the preview before activation.">{(p) => <TextInput {...p} type="url" maxLength={500} value={c.videoUrl || c.youtubeUrl || ''} onChange={(e) => {
+              const url = e.target.value.trim();
+              setC({ ...c, ...(youtubeId(url) ? { youtubeUrl: url, videoUrl: undefined } : { youtubeUrl: undefined, videoUrl: url }) });
+            }} />}</Field>
+            {creative}
             <Field label="CTA (English)">{(p) => <TextInput {...p} maxLength={48} placeholder="Learn more" value={c.cta ?? ''} onChange={(e) => setC({ ...c, cta: e.target.value })} />}</Field>
             <Field label="CTA (Bangla)">{(p) => <TextInput {...p} maxLength={48} placeholder="আরও জানুন" value={c.ctaBn ?? ''} onChange={(e) => setC({ ...c, ctaBn: e.target.value })} />}</Field>
-            {videoId && <div className={ui.full} style={{ maxWidth: c.placementId === 'spotlight-video' ? 360 : undefined }}>
+            {source && <div className={ui.full} style={{ maxWidth: c.placementId === 'spotlight-video' ? 360 : undefined }}>
               <Switch label="Preview in Bangla" checked={bangla} onChange={setBangla} />
-              <VideoAd videoId={videoId} advertiser={(bangla && c.advertiserBn) || c.advertiser} locale={bangla ? 'bn' : 'en'}
+              <VideoAd source={source} fallback={staffImageSrc(c.creativeSrc)} advertiser={(bangla && c.advertiserBn) || c.advertiser} locale={bangla ? 'bn' : 'en'}
                 cta={(bangla ? c.ctaBn : c.cta) || ''} href={validDestination(c.href) ? c.href : ''} sponsored={c.sponsored} premium={c.placementId === 'after-spotlight-video'} />
             </div>}
           </> : <>
-          <Field label="Creative" error={errors.creative} hint="JPEG, PNG, GIF, WebP or AVIF. Animated GIF and WebP keep playing on the site.">{(p) => <Select {...p} value={c.creativeSrc} onChange={(e) => setC({ ...c, creativeSrc: e.target.value })}>{options.map((src) => <option key={src} value={src}>{src.startsWith('/img/') ? `Uploaded ${src.split('/')[2]!.slice(3, 11)}` : src.split('/').pop()}</option>)}</Select>}</Field>
-          <div style={{ alignSelf: 'end' }}>
-            <input ref={fileInput} type="file" accept={IMAGE_MIME.join(',')} hidden onChange={(e) => upload(e.target.files?.[0])} data-testid="creative-upload" />
-            <Button icon={<Upload size={15} aria-hidden />} busy={uploading} onClick={() => fileInput.current?.click()}>Upload creative</Button>
-          </div>
+          {creative}
           {c.creativeSrc && (
             <div className={ui.full} style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
               <figure style={{ margin: 0, flex: '1 1 320px', minWidth: 0 }}><img src={staffImageSrc(c.creativeSrc)} alt="Creative preview, desktop width" style={{ maxHeight: 160, maxWidth: '100%', border: '1px solid var(--a-border)', borderRadius: 4 }} /><figcaption className={s.sub}>Desktop</figcaption></figure>

@@ -1,5 +1,5 @@
 import { VideoAd } from '@/components/common/VideoAd';
-import { youtubeId } from '@/lib/videoAds';
+import { videoSource } from '@/lib/videoAds';
 import { Advertisement } from '@/components/common/Advertisement';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { StandardNewsCard } from '@/components/news/StandardNewsCard';
@@ -15,7 +15,7 @@ export async function Spotlight({ large, small, locale = 'en' }: { large: Articl
   const video = (premium: boolean) => {
     const c = premium ? videos.premium : videos.standard;
     if (!c) return null;
-    return <VideoAd key={c.id} videoId={youtubeId(c.youtubeUrl)!} campaignId={c.id} premium={premium} locale={locale}
+    return <VideoAd key={c.id} source={videoSource(c)!} fallback={c.creativeSrc} campaignId={c.id} premium={premium} locale={locale}
       advertiser={(locale === 'bn' && c.advertiserBn) || c.advertiser} sponsored={c.sponsored}
       cta={(locale === 'bn' ? c.ctaBn : c.cta) || ''} href={c.href} />;
   };

@@ -1,5 +1,5 @@
 import { validPages } from '@/lib/websitePages';
-import { isVideo, validDestination, youtubeId } from '@/lib/videoAds';
+import { isVideo, validDestination, videoSource } from '@/lib/videoAds';
 import { randomUUID } from 'node:crypto';
 import { AdminServiceError, MAX_UPLOAD_BYTES, type AdminContentService, type ArticleRevision, type NewsroomNotification } from '@/admin/data/contract';
 import { createAdminService } from '@/admin/data/logic';
@@ -126,12 +126,20 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
       const c = first as Campaign;
       if (!isObject(c) || !str(c.id, 80) || !ID.test(c.id) || !str(c.name, 200) || !str(c.advertiser, 200) || !str(c.placementId, 80) || !isDate(c.startsAt) || !isDate(c.endsAt)) throw invalid('campaign');
       if (isVideo(c.placementId)) {
-        const video = youtubeId(c.youtubeUrl);
+        const video = videoSource(c);
+        const fallback = c.creativeSrc || '';
         if (!video || !str(c.href) || !validDestination(c.href) || typeof c.paused !== 'boolean' || typeof c.sponsored !== 'boolean' ||
             ![c.cta, c.ctaBn].every((v) => v === undefined || str(v, 48)) || (c.advertiserBn !== undefined && !str(c.advertiserBn, 200))) {
-          throw new AdminServiceError('Check the YouTube link, advertiser and call to action.', 'validation');
+          throw new AdminServiceError('Check the video link, advertiser and call to action.', 'validation');
         }
-        return [{ ...c, creativeSrc: '', youtubeUrl: 'https://www.youtube.com/watch?v=' + video }];
+        if (fallback ? !str(fallback) || !LOCAL_SRC.test(fallback) : video.kind === 'mp4') {
+          throw new AdminServiceError('Choose or upload a fallback image for the video.', 'validation');
+        }
+        return [{
+          ...c, creativeSrc: fallback,
+          youtubeUrl: video.kind === 'youtube' ? 'https://www.youtube.com/watch?v=' + video.id : undefined,
+          videoUrl: video.kind === 'mp4' ? video.url : undefined,
+        }];
       }
       if (!str(c.creativeSrc) || !LOCAL_SRC.test(c.creativeSrc) || !str(c.href) || !LINK.test(c.href)) throw new AdminServiceError('Use a site path or an https:// link.', 'validation');
       return [c];

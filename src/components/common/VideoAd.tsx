@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '@/i18n/config';
+import type { VideoSource } from '@/lib/videoAds';
 import { trackPlayback } from '@/components/analytics/Tracker';
 import styles from './VideoAd.module.css';
 
@@ -25,6 +26,8 @@ type Api = { Player: new (node: HTMLElement, options: {
 type YouTubeWindow = Window & { YT?: Api; onYouTubeIframeAPIReady?: () => void };
 let loading: Promise<Api> | undefined;
 let playing: Player | undefined;
+/** Players waiting for their turn: YouTube allows only one autoplaying player on a page. */
+const waiting = new Set<() => void>();
 
 function youtube(): Promise<Api> {
   const w = window as YouTubeWindow;
@@ -56,7 +59,9 @@ function youtube(): Promise<Api> {
 }
 
 interface Props {
-  videoId: string;
+  source: VideoSource;
+  /** Shown when the video cannot play; MP4 campaigns always have one. */
+  fallback?: string;
   campaignId?: string;
   advertiser: string;
   cta: string;
@@ -66,7 +71,109 @@ interface Props {
   sponsored: boolean;
 }
 
-function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoId' | 'campaignId' | 'locale'> & { title: string }) {
+/** The campaign's own image, or a short message when there is none or it cannot load either. */
+function Fallback({ src, title, locale }: { src?: string; title: string; locale: Locale }) {
+  const [broken, setBroken] = useState(false);
+  // eslint-disable-next-line @next/next/no-img-element -- the address is already a sized, optimised variant
+  if (src && !broken) return <div className={styles.frame}><img src={src} alt={title} onError={() => setBroken(true)} /></div>;
+  return <div className={styles.frame} role="status">{locale === 'bn' ? 'ভিডিওটি এখন দেখা যাচ্ছে না।' : 'Video unavailable.'}</div>;
+}
+
+type FrameProps = Pick<Props, 'campaignId' | 'fallback' | 'locale'> & { title: string };
+
+/**
+ * An MP4 shown like an animated banner: silent, looping, inline and without any controls. It loads only when it is
+ * about to be seen, runs only while it is on screen, and stays a still image for readers who prefer reduced motion.
+ */
+function NativeFrame({ url, campaignId, fallback, title, locale }: FrameProps & { url: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const track = (event: Parameters<typeof trackPlayback>[1]) => { if (campaignId) trackPlayback(campaignId, event); };
+    let visible = false;
+    let running = false;
+    let completed = false;
+    let last = 0;
+    let timer: number | undefined;
+    const fail = () => {
+      clearTimeout(timer);
+      track('video_error');
+      setFailed(true);
+    };
+    const watch = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(fail, 15000);
+    };
+    const sync = () => {
+      if (!visible || document.hidden) {
+        clearTimeout(timer);
+        video.pause();
+      } else if (video.paused && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!video.src) video.src = url;
+        // React does not write the muted attribute, and phones refuse to start a video that is not muted.
+        video.muted = true;
+        watch();
+        // A browser that refuses autoplay (iPhone low-power mode) keeps showing the poster until the next visit.
+        video.play().catch((error: Error) => { if (error.name === 'NotAllowedError') clearTimeout(timer); });
+      }
+    };
+    const onPlaying = () => {
+      clearTimeout(timer);
+      if (!running) track('play');
+      running = true;
+    };
+    const onPause = () => {
+      if (running) track('pause');
+      running = false;
+    };
+    const onWaiting = () => { if (!video.paused) watch(); };
+    // A looping video never fires "ended". One completion is reported per page view, not one per loop.
+    const onTime = () => {
+      if (!completed && last - video.currentTime > video.duration / 2) {
+        completed = true;
+        track('complete');
+      }
+      last = video.currentTime;
+    };
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      if (fallback) video.poster = fallback;
+      near.disconnect();
+    }, { rootMargin: '300px' });
+    const onScreen = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1]!.intersectionRatio >= 0.25;
+      sync();
+    }, { threshold: [0, 0.25] });
+    near.observe(video);
+    onScreen.observe(video);
+    const events = { playing: onPlaying, pause: onPause, waiting: onWaiting, timeupdate: onTime, error: fail };
+    for (const [name, handler] of Object.entries(events)) video.addEventListener(name, handler);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      clearTimeout(timer);
+      near.disconnect();
+      onScreen.disconnect();
+      for (const [name, handler] of Object.entries(events)) video.removeEventListener(name, handler);
+      document.removeEventListener('visibilitychange', sync);
+      // Stops the download of a video whose page was left.
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [url, campaignId, fallback]);
+
+  if (failed) return <Fallback src={fallback} title={title} locale={locale} />;
+  return (
+    <div className={styles.frame}>
+      <video ref={ref} muted loop playsInline preload="none" disablePictureInPicture disableRemotePlayback
+        controlsList="nodownload nofullscreen noremoteplayback" aria-label={title} />
+    </div>
+  );
+}
+
+function YouTubeFrame({ videoId, campaignId, fallback, title, locale }: FrameProps & { videoId: string }) {
   const frame = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -77,10 +184,18 @@ function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoI
     let ready = false;
     let started = false;
     let disposed = false;
-    let attempted = false;
+    // Paused by the reader, or autoplay refused: never started again on their behalf.
+    let held = false;
+    let ownPause = false;
+    let running = false;
+    let completed = false;
     let lastState = -1;
     let timer: number | undefined;
-    const release = () => { if (playing === player) playing = undefined; };
+    const release = () => {
+      if (!player || playing !== player) return;
+      playing = undefined;
+      for (const next of waiting) next();
+    };
     const fail = () => {
       if (disposed) return;
       disposed = true;
@@ -92,10 +207,12 @@ function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoI
     const sync = () => {
       if (!ready || !player || disposed) return;
       if (!visible || document.hidden) {
-        if (playing === player || lastState === 1 || lastState === 3) player.pauseVideo();
+        if (playing === player || lastState === 1 || lastState === 3) {
+          ownPause = true;
+          player.pauseVideo();
+        }
         release();
-      } else if (!attempted && !playing && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        attempted = true;
+      } else if (!held && !playing && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         playing = player;
         player.mute();
         player.playVideo();
@@ -109,7 +226,12 @@ function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoI
         timer = window.setTimeout(fail, 15000);
         player = new api.Player(host.appendChild(document.createElement('div')), {
           videoId,
-          playerVars: { playsinline: 1, origin: window.location.origin, hl: locale },
+          // YouTube's own loop setting needs a playlist, which adds previous and next buttons: onStateChange restarts instead.
+          // Documented parameters only. YouTube's title and logo cannot be switched off, and covering them is not allowed.
+          playerVars: {
+            playsinline: 1, controls: 0, fs: 0, rel: 0, iv_load_policy: 3,
+            origin: window.location.origin, hl: locale,
+          },
           events: {
             onReady() {
               if (disposed || !player) return;
@@ -118,20 +240,29 @@ function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoI
               ready = true;
               sync();
             },
-            onAutoplayBlocked: release,
+            onAutoplayBlocked() { held = true; release(); },
             onError: fail,
             onStateChange({ data }) {
               if (disposed || !player || lastState === data) return;
               lastState = data;
               if (data === 1) {
-                attempted = true;
-                if (!visible || document.hidden) { player.pauseVideo(); return; }
+                held = false;
+                if (!visible || document.hidden) { ownPause = true; player.pauseVideo(); return; }
+                ownPause = false;
                 if (playing && playing !== player) playing.pauseVideo();
                 playing = player;
-                trackPlayback(campaignId, 'play');
-              } else if (data === 0 || data === 2) {
+                if (!running) trackPlayback(campaignId, 'play');
+                running = true;
+              } else if (data === 0) {
+                // Looping: keep the turn and start over. One completion is reported per page view.
+                if (!completed) trackPlayback(campaignId, 'complete');
+                completed = true;
+                player.playVideo();
+              } else if (data === 2) {
+                if (!ownPause) held = true;
+                if (running) trackPlayback(campaignId, 'pause');
+                running = false;
                 release();
-                trackPlayback(campaignId, data === 0 ? 'complete' : 'pause');
               }
             },
           },
@@ -145,9 +276,11 @@ function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoI
       sync();
     }, { threshold: [0, 0.51] });
     observer.observe(host);
+    waiting.add(sync);
     document.addEventListener('visibilitychange', sync);
     return () => {
       disposed = true;
+      waiting.delete(sync);
       clearTimeout(timer);
       observer.disconnect();
       document.removeEventListener('visibilitychange', sync);
@@ -156,20 +289,24 @@ function PlayerFrame({ videoId, campaignId, title, locale }: Pick<Props, 'videoI
     };
   }, [campaignId, videoId, locale, title, failed]);
 
-  if (failed) return <div className={styles.frame} role="status">{locale === 'bn' ? 'ভিডিওটি এখন দেখা যাচ্ছে না।' : 'Video unavailable.'}</div>;
+  if (failed) return <Fallback src={fallback} title={title} locale={locale} />;
   // A plain iframe keeps third-party scripts out of the private console and excludes previews from reporting.
   if (!campaignId) return <div className={styles.frame}><iframe title={title} src={'https://www.youtube.com/embed/' + videoId} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>;
   return <div ref={frame} className={styles.frame} />;
 }
 
-export function VideoAd({ videoId, campaignId, advertiser, cta, href, premium, locale, sponsored }: Props) {
+export function VideoAd({ source, fallback, campaignId, advertiser, cta, href, premium, locale, sponsored }: Props) {
   const bn = locale === 'bn';
   const label = sponsored ? (bn ? 'স্পনসরড' : 'Sponsored') : (bn ? 'বিজ্ঞাপন' : 'Advertisement');
+  // Uploaded images come in fixed widths; the frame is about 360px wide in the sidebar and up to 800px in the strip.
+  const frame = { campaignId, locale, title: label + ' · ' + advertiser, fallback: fallback?.replace(/\/w\d+$/, premium ? '/w1200' : '/w768') };
   return (
     <aside className={premium ? styles.premium : styles.standard} aria-label={label} data-campaign={campaignId}>
       <div>
         <div className={styles.label}>{label}</div>
-        <PlayerFrame key={videoId} videoId={videoId} campaignId={campaignId} locale={locale} title={label + ' · ' + advertiser} />
+        {source.kind === 'mp4'
+          ? <NativeFrame key={source.url} url={source.url} {...frame} />
+          : <YouTubeFrame key={source.id} videoId={source.id} {...frame} />}
       </div>
       <div className={styles.details}>
         <strong>{advertiser}</strong>

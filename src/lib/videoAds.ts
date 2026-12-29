@@ -19,6 +19,26 @@ export function youtubeId(value: unknown): string | null {
   } catch { return null; }
 }
 
+/** A direct https address of an .mp4 file, played by the browser itself. */
+export function mp4Url(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^https:\/\/[^\s\\"'<>]{1,490}$/i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    if (url.port || url.username || url.password || !url.hostname.includes('.') || !/\.mp4$/i.test(url.pathname)) return null;
+    url.hash = '';
+    return url.href;
+  } catch { return null; }
+}
+
+export type VideoSource = { kind: 'youtube'; id: string } | { kind: 'mp4'; url: string };
+
+export function videoSource(c: Pick<Campaign, 'youtubeUrl' | 'videoUrl'>): VideoSource | null {
+  const url = mp4Url(c.videoUrl);
+  if (url) return { kind: 'mp4', url };
+  const id = youtubeId(c.youtubeUrl);
+  return id ? { kind: 'youtube', id } : null;
+}
+
 export function validDestination(value: string) {
   try {
     const url = new URL(value);
@@ -29,6 +49,6 @@ export function validDestination(value: string) {
 export function selectVideo(campaigns: Campaign[], placement: string, now: number) {
   if (!isVideo(placement)) return;
   return campaigns.filter((c) => c.placementId === placement && !c.paused &&
-    Date.parse(c.startsAt) <= now && now < Date.parse(c.endsAt) && youtubeId(c.youtubeUrl) && validDestination(c.href))
+    Date.parse(c.startsAt) <= now && now < Date.parse(c.endsAt) && videoSource(c) && validDestination(c.href))
     .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))[0];
 }
