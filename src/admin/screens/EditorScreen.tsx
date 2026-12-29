@@ -5,6 +5,7 @@ import { RevisionHistory, SharePanel } from '../components/editor/PublishTools';
 import { useRouter } from 'next/navigation';
 import { brand } from '@/config/brand';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { AuthorField } from '../components/editor/AuthorField';
 import { ArticlePreview } from '../components/editor/ArticlePreview';
 import { MediaPicker } from '../components/editor/MediaPicker';
 import { RichTextEditor } from '../components/editor/RichTextEditor';
@@ -14,7 +15,8 @@ import { AdminLink } from '../components/shell/AdminLink';
 import {
   Badge, Button, ButtonLink, Card, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, LoadingRows, Modal, Notice, PageHeader, Select, StatusBadge, Tabs, TextArea, TextInput, statusLabel, ui, useToast,
 } from '../components/ui';
-import { adminService, blankArticle, blankVersion, staffImageSrc } from '../data/service';
+import { findAuthor, type AuthorOption } from '@/lib/authorNames';
+import { AdminServiceError, adminService, blankArticle, blankVersion, staffImageSrc } from '../data/service';
 import { useAsync } from '../hooks/useAsync';
 import { LANGS, LANG_LABEL, type AdminArticle, type AdminCategory, type AdminTag, type ArticleStatus, type ArticleVersion, type Lang } from '../types';
 import { attentionIssues, formatDateTime, fromDhakaInput, sanitizeHtml, slugify, stripHtml, toDhakaInput } from '../utils';
@@ -43,7 +45,7 @@ interface EditorData {
   article: AdminArticle;
   categories: AdminCategory[];
   tags: AdminTag[];
-  authors: { id: string; name: string }[];
+  authors: AuthorOption[];
 }
 
 function validate(article: AdminArticle, lang: Lang, forPublish: boolean): Errors {
@@ -107,6 +109,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
   const [scheduleAt, setScheduleAt] = useState('');
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [removeLang, setRemoveLang] = useState<Lang | null>(null);
+  const [authors, setAuthors] = useState(data.authors);
   const [tagInput, setTagInput] = useState('');
   const [isSaved, setIsSaved] = useState(!isNew);
   const [breakingHours, setBreakingHours] = useState('');
@@ -250,6 +253,31 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
     setDraft(current);
     toast('English and Bangla versions published.');
   });
+
+  const creditName = authors.find((a) => a.id === draft.authorId)?.name ?? authorName(draft.authorId);
+
+  /** Stores a new author at once and credits it. Only `authorId` of the draft changes, so unsaved text is untouched. */
+  const createAuthor = async (name: string) => {
+    // Holds back saving meanwhile: a save that finished later would put the previous author back.
+    setBusy('author');
+    try {
+      const author = await adminService.createAuthor(name);
+      setAuthors((list) => [...list, author]);
+      update({ authorId: author.id });
+      toast(`${author.name} added to the author list.`);
+    } catch (err) {
+      if (!(err instanceof AdminServiceError) || err.code !== 'conflict') throw err;
+      // Someone added the same name after this page loaded: use theirs.
+      const list = await adminService.listAuthors();
+      const existing = findAuthor(list, name);
+      if (!existing) throw err;
+      setAuthors(list);
+      update({ authorId: existing.id });
+      toast(`${existing.name} was already in the author list and is now selected.`);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const addTag = (slug: string) => {
     if (!slug || draft.tags.includes(slug)) return;
@@ -562,13 +590,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
               <Field label="Headline prefix" hint="Red label such as “Analysis” or “Interview”.">
                 {(p) => <TextInput {...p} value={draft.prefix ?? ''} onChange={(e) => update({ prefix: e.target.value || undefined })} />}
               </Field>
-              <Field label="Author">
-                {(p) => (
-                  <Select {...p} value={draft.authorId} onChange={(e) => update({ authorId: e.target.value })}>
-                    {data.authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                  </Select>
-                )}
-              </Field>
+              <AuthorField authors={authors} value={draft.authorId} selectedName={creditName} onSelect={(authorId) => update({ authorId })} onCreate={can('author.create') ? createAuthor : undefined} />
               <Field label="Tags">
                 {(p) => (
                   <Select {...p} value={tagInput} onChange={(e) => addTag(e.target.value)}>
@@ -641,7 +663,7 @@ function Editor({ data, isNew, initialLang }: { data: EditorData; isNew: boolean
           </div>
         </div>
         <div className={`${ed.previewFrame} ${previewDevice === 'mobile' ? ed.previewFrameMobile : ''}`}>
-          {preview && <ArticlePreview article={prepared(draft)} lang={preview} categoryLabel={preview === 'bn' ? category?.nameBn ?? draft.category : category?.name ?? draft.category} author={authorName(draft.authorId)} />}
+          {preview && <ArticlePreview article={prepared(draft)} lang={preview} categoryLabel={preview === 'bn' ? category?.nameBn ?? draft.category : category?.name ?? draft.category} author={creditName} />}
         </div>
       </Modal>
 

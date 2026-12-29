@@ -8,9 +8,10 @@ import { useAdmin } from '../components/shell/AdminContext';
 import { Button, ButtonLink, Card, EmptyState, ErrorState, LoadingRows, Notice, PageHeader, StatusBadge, Tabs } from '../components/ui';
 import { adminService } from '../data/service';
 import { useAsync } from '../hooks/useAsync';
+import { useAuthorName } from '../hooks/useAuthorName';
 import { LANGS, LANG_LABEL, type Lang } from '../types';
 import { headlineOf } from '../utils';
-import { authorName, categoryName } from './lookups';
+import { categoryName } from './lookups';
 import s from './screens.module.css';
 
 export function PreviewScreen({ id }: { id: string }) {
@@ -18,6 +19,7 @@ export function PreviewScreen({ id }: { id: string }) {
   const [lang, setLang] = useState<Lang>('en');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const article = useAsync(() => adminService.getArticle(id), [id]);
+  const authorName = useAuthorName(article.data ? [article.data.authorId] : []);
   const cats = useAsync(() => adminService.listCategories(), []);
 
   if (article.error) return <Card><ErrorState error={article.error} onRetry={article.reload} /></Card>;

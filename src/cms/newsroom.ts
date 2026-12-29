@@ -23,7 +23,7 @@ const METHODS: Record<Method, 'read' | 'write'> = {
   listQueue: 'read', listMedia: 'read', updateMedia: 'write', deleteMedia: 'write', listCategories: 'read', saveCategory: 'write',
   deleteCategory: 'write', listTags: 'read', saveTag: 'write', deleteTag: 'write', listPlacements: 'read', listCampaigns: 'read',
   saveCampaign: 'write', deleteCampaign: 'write', getHomepage: 'read', saveHomepage: 'write', getAnalytics: 'read', getSettings: 'read',
-  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', listRevisions: 'read', listNotifications: 'read', setBreaking: 'write',
+  saveSettings: 'write', listActivity: 'read', listAuthors: 'read', createAuthor: 'write', listRevisions: 'read', listNotifications: 'read', setBreaking: 'write',
 };
 
 export function isMethod(value: unknown): value is Method {
@@ -154,6 +154,9 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
       if (!optStr(s.contactEmail, 254) || (s.contactEmail && !isEmail(s.contactEmail))) throw new AdminServiceError('Enter a valid public contact email, or leave it empty.', 'validation');
       return [s];
     }
+    case 'createAuthor':
+      if (!str(first, 500)) throw invalid('author name');
+      return [first];
     case 'setBreaking':
       if (typeof first !== 'string' || !ID.test(first) || typeof second !== 'boolean' || (args[2] !== undefined && !isDate(args[2]))) throw invalid('request');
       return [first, second, args[2]];

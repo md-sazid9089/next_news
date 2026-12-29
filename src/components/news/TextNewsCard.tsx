@@ -1,6 +1,5 @@
 import Link from '@/components/i18n/LocaleLink';
-import { getAuthor } from '@/data/authors';
-import { localizeAuthor } from '@/i18n/content';
+import { articleAuthor } from '@/i18n/content';
 import type { Article } from '@/types/article';
 import { Headline } from './Headline';
 import { NewsMetadata } from './NewsMetadata';
@@ -33,8 +32,7 @@ export function TextNewsCard({
   contentGap,
   className,
 }: Props) {
-  const baseAuthor = showAuthor ? getAuthor(article.authorId) : undefined;
-  const author = baseAuthor ? localizeAuthor(baseAuthor, article.locale ?? 'en') : undefined;
+  const author = showAuthor ? articleAuthor(article, article.locale ?? 'en') : undefined;
   return (
     <article className={`${styles.card} ${styles.textCard} ${className ?? ''}`}>
       <div className={styles.content} style={contentGap ? { gap: contentGap } : undefined}>
