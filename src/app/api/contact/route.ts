@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { sameOrigin } from '@/admin/server/request';
 import { isEmail } from '@/config/contact';
 import { platformClientIp } from '@/config/deployment';
+import { PLACEMENT_NAMES, cleanPhone, isPlacement } from '@/lib/adPlacements';
 import { types } from '@/lib/websitePages';
 import { bucket, hit } from '@/staff/rateLimit';
 import { q, tx, txOne } from '@/staff/db';
@@ -21,25 +22,34 @@ export async function POST(req: NextRequest) {
   const { category } = input;
   const [name, email, subject, message] = ['name','email','subject','message'].map(k =>
     typeof input[k] === 'string' ? input[k].trim() as string : '') as [string,string,string,string];
-  if (!name || name.length > 100 || !isEmail(email) || !subject || subject.length > 180 ||
+  // Advertisers may leave a phone number instead of an email address, and name a placement and dates.
+  const ad = category === 'advertising';
+  const phone = ad && typeof input.phone === 'string' && input.phone.trim() ? cleanPhone(input.phone.slice(0, 40)) : '';
+  if (ad && input.phone && !phone) return invalid();
+  const placement = ad && isPlacement(input.placement) ? input.placement : '';
+  const dates = ad && typeof input.dates === 'string' ? input.dates.trim() : '';
+  const lang = ad && (input.lang === 'en' || input.lang === 'bn') ? input.lang : '';
+  if (dates.length > 120 || /[\r\n]/.test(dates)) return invalid();
+  if (!name || name.length > 100 || !(isEmail(email) || (phone && !email)) || !subject || subject.length > 180 ||
       !message || message.length > 5000 || /[\r\n]/.test(name + subject + email) ||
       raw.includes('\\u0000') || (message.match(/https?:\/\//gi)?.length ?? 0) > 6) return invalid();
   try {
     const ip = platformClientIp(req.headers);
-    for (const [scope, value, max] of [['ip', ip ?? 'local', 10], ['sender', email.toLowerCase(), 4]] as const) {
+    for (const [scope, value, max] of [['ip', ip ?? 'local', 10], ['sender', email.toLowerCase() || phone, 4]] as const) {
       const limit = await hit(bucket('contact-' + scope, value), { max, windowSeconds: 900 });
       if (!limit.allowed) return reply(429, 'limited');
     }
-    const values = [name, email.toLowerCase(), category, subject, message];
+    const values = [name, email.toLowerCase(), category, subject, message, phone, placement, dates, lang];
     const row = await tx(async client => {
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [JSON.stringify(values)]);
-      return txOne<{id: string}>(client, `INSERT INTO staff_auth.enquiries(name,email,category,subject,message)
-        SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS (SELECT 1 FROM staff_auth.enquiries
-        WHERE created_at > now() - interval '15 minutes' AND (name,email,category,subject,message) = ($1,$2,$3,$4,$5))
+      return txOne<{id: string}>(client, `INSERT INTO staff_auth.enquiries(name,email,category,subject,message,phone,placement,preferred_dates,lang)
+        SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 WHERE NOT EXISTS (SELECT 1 FROM staff_auth.enquiries
+        WHERE created_at > now() - interval '15 minutes' AND (name,email,category,subject,message,phone,placement,preferred_dates) = ($1,$2,$3,$4,$5,$6,$7,$8))
         RETURNING id`, values);
     });
     if (!row) return reply(409, 'duplicate');
-    const text = [name, email, category, subject, '', message].join('\n');
+    const details = [phone && 'Phone: ' + phone, isPlacement(placement) && 'Placement: ' + PLACEMENT_NAMES[placement].en, dates && 'Preferred dates: ' + dates].filter(Boolean);
+    const text = [name, email, category, subject, ...details, '', message].filter((v, i) => v || i > 3).join('\n');
     const html = '<pre>' + text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') + '</pre>';
     const config = staffConfig();
     const sent = (config.production || config.email.transport === 'test') && await sendSecurityEmail({

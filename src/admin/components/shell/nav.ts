@@ -1,4 +1,5 @@
 import {
+  Archive,
   BarChart3,
   FilePenLine,
   Images,
@@ -8,6 +9,7 @@ import {
   ListChecks,
   Megaphone,
   Newspaper,
+  BookOpen,
   Settings,
   KeyRound,
   ShieldCheck,
@@ -38,6 +40,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { path: '/articles', label: 'News & Articles', icon: Newspaper },
       { path: '/articles/new', label: 'Article Editor', icon: FilePenLine },
       { path: '/queue', label: 'Publishing Queue', icon: ListChecks },
+      { path: '/archive', label: 'Archive', icon: Archive },
       { path: '/languages', label: 'Language Manager', icon: Languages },
     ],
   },
@@ -45,6 +48,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Site',
     items: [
       { path: '/homepage', label: 'Homepage Manager', icon: LayoutTemplate },
+      { path: '/epaper', label: 'E-paper', icon: BookOpen },
       { path: '/media', label: 'Media Library', icon: Images },
       { path: '/taxonomy', label: 'Categories & Tags', icon: Tags },
       { path: '/advertisements', label: 'Advertisements', icon: Megaphone },

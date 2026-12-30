@@ -137,7 +137,7 @@ test.describe('header', () => {
 });
 
 test.describe('templates', () => {
-  const routes = ['/news', '/opinion', '/business', '/sports', '/lifestyle', '/culture', '/slow-reads', '/youth', '/tnn-plus', '/next-multimedia', '/todays-news', '/top-news-center', '/about-us', '/photo', '/author/rafiq-uddin', '/e-paper', '/bangla'];
+  const routes = ['/news', '/opinion', '/business', '/sports', '/lifestyle', '/culture', '/slow-reads', '/youth', '/tnn-plus', '/next-multimedia', '/todays-news', '/top-news-center', '/about-us', '/photo', '/author/rafiq-uddin', '/e-paper', '/archive', '/advertisement', '/bangla'];
   for (const route of routes) {
     test(`route ${route} renders`, async ({ page }) => {
       const res = await page.goto(route);

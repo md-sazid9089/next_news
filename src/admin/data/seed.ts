@@ -238,9 +238,9 @@ function categoryTree(): AdminCategory[] {
 }
 
 export const PLACEMENTS: AdPlacement[] = [
-  { id: 'home-rail', name: 'Homepage rail', location: 'Homepage — right column (3 units)', size: '300 × 250', device: 'desktop' },
+  { id: 'home-rail', name: 'Homepage rail', location: 'Homepage — right column (3 units)', size: '300 × 250', device: 'all' },
   { id: 'home-campaign', name: 'Homepage campaign strip', location: 'Homepage — below opening grid', size: '1520 × 100 / 732 × 196', device: 'all' },
-  { id: 'spotlight-side', name: 'Spotlight sidebar', location: 'Homepage — Spotlight column', size: '300 × 250', device: 'desktop' },
+  { id: 'spotlight-side', name: 'Spotlight sidebar', location: 'Homepage — Spotlight column', size: '300 × 250', device: 'all' },
   { id: 'spotlight-video', name: 'Video · Standard', location: 'Spotlight right sidebar', size: '16:9', device: 'all' },
   { id: 'after-spotlight-video', name: 'Video · Premium', location: 'After Spotlight, before Opinion', size: '16:9', device: 'all' },
   { id: 'article-rail', name: 'Article rail', location: 'Article pages — right rail', size: '300 × 250', device: 'desktop' },

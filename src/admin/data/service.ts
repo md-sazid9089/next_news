@@ -157,3 +157,6 @@ export interface Enquiry {
 export function inbox(status: EnquiryStatus, offset: number, id?: string) {
   return send<Enquiry[]>(JSON.stringify({ method: 'inbox', args: [status, offset, id] }), { 'Content-Type': 'application/json' });
 }
+
+/** Requests of the archive, e-paper and advertising screens. */
+export const desk = <T>(method: string, ...args: unknown[]) => call<T>(method, args);

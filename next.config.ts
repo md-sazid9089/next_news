@@ -20,8 +20,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // A build starts one process per core: 47 on Hostinger, whose plan allows 120 for all its sites together.
   ...(process.env.TNN_DEPLOY_ENV ? { experimental: { cpus: 4 } } : {}),
-  // Native Argon2id binding: loaded from node_modules at runtime instead of being bundled.
-  serverExternalPackages: ['@node-rs/argon2'],
+  // Native Argon2id binding, and the e-paper's PDF writer and text shaper (WebAssembly): loaded from node_modules at runtime.
+  serverExternalPackages: ['@node-rs/argon2', 'pdfkit', 'harfbuzzjs'],
   env: {
     NEXT_PUBLIC_LIVE_EDITION: (process.env.DATABASE_URL || process.env.POSTGRES_URL) && process.env.PAYLOAD_SECRET ? '1' : '',
   },
