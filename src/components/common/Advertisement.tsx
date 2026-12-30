@@ -30,7 +30,7 @@ export function Advertisement({ ad, className, priority, fluid }: Props) {
       {/^https:\/\//.test(ad.href)
         ? <a href={ad.href} target="_blank" rel="sponsored noopener" aria-label={label} className={styles.link}>{image}</a>
         : <Link href={ad.href} aria-label={label} className={styles.link}>{image}</Link>}
-      {ad.sponsored && <span className={styles.sponsored}>{t(locale, 'sponsored')}</span>}
+      {(ad.sponsored || ad.campaignId) && <span className={styles.sponsored}>{ad.sponsored ? t(locale, 'sponsored') : locale === 'bn' ? 'বিজ্ঞাপন' : 'Advertisement'}</span>}
     </div>
   );
 }

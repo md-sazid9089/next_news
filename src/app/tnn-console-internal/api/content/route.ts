@@ -12,6 +12,8 @@ import { MAX_IMAGE_BYTES, cloudinaryConfig, maxImageMessage, uploadTicket, usage
 import { isImageMime } from '@/lib/imageSignature';
 import { confirmCloudUpload } from '@/cms/cloudMedia';
 import { takeUploadSlot } from '@/cms/uploadLimits';
+import { holdBackEditions, isDeskMethod, runDesk } from '@/cms/desk';
+import { methodAllowed } from '@/staff/rbac';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -110,12 +112,22 @@ export async function POST(request: NextRequest) {
       });
       return reply({ result });
     }
+    if (isDeskMethod(body?.method) && Array.isArray(body.args)) {
+      if (!methodAllowed(actor.role, body.method)) return fail('Your role does not allow that action.', 'forbidden');
+      const { result, publicChange } = await runDesk(body.method, body.args.map((a) => (a === null ? undefined : a)), actor.userId);
+      if (publicChange) revalidatePath('/[locale]/e-paper/[[...slug]]', 'page');
+      return reply({ result: result ?? null });
+    }
     if (!body || !isMethod(body.method) || !Array.isArray(body.args)) return fail('Unknown request.', 'validation');
     // JSON turns omitted trailing arguments into null; the service expects undefined.
     const args = body.args.map((a) => (a === null ? undefined : a));
     const effects: WriteEffects = { publicChange: false };
     const result = await runNewsroom(body.method, args, actor, effects);
-    if (effects.publicChange) publish();
+    if (effects.publicChange) {
+      publish();
+      // The story is saved whatever happens here; a waiting edition that lost a story must not go out by itself.
+      await holdBackEditions().catch((error) => console.error('Scheduled editions could not be checked', error));
+    }
     return reply({ result: result ?? null });
   } catch (error) {
     if (error instanceof AdminServiceError) return fail(error.message, error.code);

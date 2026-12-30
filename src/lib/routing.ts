@@ -1,5 +1,6 @@
 import { categories, getCategory } from '@/data/categories';
 import { getStaticPage, staticPages, type StaticPage } from '@/data/staticPages';
+import { isDay } from '@/lib/archive';
 import type { Article } from '@/types/article';
 import type { Category } from '@/types/category';
 
@@ -48,6 +49,8 @@ const LISTINGS = new Set(['search', 'todays-news', 'top-news-center', 'photo']);
 export function isPublicPath(segments: string[]): boolean {
   const [first, second] = segments;
   if (!first) return true;
+  if (first === 'archive' && segments.length === 2) return second === 'search' || isDay(second);
+  if (first === 'e-paper' && segments.length > 1) return segments.length <= 3 && isDay(second) && /^[1-8]$/.test(segments[2] ?? '1');
   if (segments.length >= 3) return segments.length <= 4 && segments[segments.length - 2] === 'news' && Boolean(getCategory(first));
   if (segments.length === 2) {
     if (first === 'author' || first === 'photo') return true;
@@ -61,6 +64,6 @@ export function fixedRouteSegments(): string[][] {
   return [
     ...categories.map((c) => [c.slug]),
     ...categories.flatMap((c) => c.subcategories.map((s) => [c.slug, s.slug])),
-    ...staticPages.map((p) => [p.slug]),
+    ...staticPages.filter((p) => !p.ownRoute).map((p) => [p.slug]),
   ];
 }

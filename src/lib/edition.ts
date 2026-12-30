@@ -117,3 +117,30 @@ export function formatRelative(iso: string, locale: Locale = 'en'): string {
 export function isSameEditionDay(iso: string): boolean {
   return editionNow().getTime() - new Date(iso).getTime() < 24 * 60 * 60 * 1000;
 }
+
+/** Midday in Dhaka on a `YYYY-MM-DD` day, for the formatters above. */
+export const dayDate = (day: string) => new Date(`${day}T12:00:00+06:00`);
+
+/** Today in Dhaka, `YYYY-MM-DD` (the pinned edition day in the static demo). */
+export const editionDay = () => new Date(editionNow().getTime() + 6 * 3_600_000).toISOString().slice(0, 10);
+
+/** "30 December", for a `YYYY-MM-DD` day. */
+export function formatShortDay(day: string, locale: Locale = 'en'): string {
+  const [, month, date] = day.split('-').map(Number) as [number, number, number];
+  return localizeDigits(`${date} ${(locale === 'bn' ? MONTHS_BN : MONTHS)[month - 1]}`, locale);
+}
+
+/** "December 2026", for a `YYYY-MM` month. */
+export function formatMonth(key: string, locale: Locale = 'en'): string {
+  const [year, month] = key.split('-').map(Number) as [number, number];
+  return localizeDigits(`${(locale === 'bn' ? MONTHS_BN : MONTHS)[month - 1]} ${year}`, locale);
+}
+
+export const weekdayName = (day: string, locale: Locale = 'en') => (locale === 'bn' ? DAYS_BN : DAYS)[toDhaka(dayDate(day)).weekday]!;
+
+/** "6:40 pm" in Dhaka. */
+export function formatTime(iso: string, locale: Locale = 'en'): string {
+  const d = toDhaka(new Date(iso));
+  const clock = `${d.hour % 12 || 12}:${d.minute.toString().padStart(2, '0')}`;
+  return locale === 'bn' ? localizeDigits(`${banglaDayPeriod(d.hour)} ${clock}`, locale) : `${clock} ${d.hour < 12 ? 'am' : 'pm'}`;
+}

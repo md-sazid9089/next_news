@@ -185,6 +185,8 @@ export interface Campaign {
   advertiser: string;
   placementId: string;
   creativeSrc: string;
+  /** Campaign strip only: separate artwork for phones. */
+  creativeSrcMobile?: string;
   youtubeUrl?: string;
   /** Direct MP4 address; a video campaign has either this or a YouTube address. */
   videoUrl?: string;

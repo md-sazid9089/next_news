@@ -1,3 +1,4 @@
+import { editionUsesImage } from '@/epaper/public';
 import { validPages } from '@/lib/websitePages';
 import { isVideo, validDestination, videoSource } from '@/lib/videoAds';
 import { randomUUID } from 'node:crypto';
@@ -142,7 +143,8 @@ function checkArgs(method: ServiceMethod, args: unknown[]): unknown[] {
         }];
       }
       if (!str(c.creativeSrc) || !LOCAL_SRC.test(c.creativeSrc) || !str(c.href) || !LINK.test(c.href)) throw new AdminServiceError('Use a site path or an https:// link.', 'validation');
-      return [c];
+      if (c.creativeSrcMobile && (!str(c.creativeSrcMobile) || !LOCAL_SRC.test(c.creativeSrcMobile))) throw new AdminServiceError('Choose or upload the phone artwork again.', 'validation');
+      return [{ ...c, creativeSrcMobile: (c.placementId === 'home-campaign' && c.creativeSrcMobile) || undefined }];
     }
     case 'saveHomepage': {
       const h = first as HomepageConfig;
@@ -281,7 +283,12 @@ async function run(method: ServiceMethod, input: unknown[], actor: NewsroomActor
   input = enforceArticleRules(db, method, input, actor);
   const revisions = method === 'saveArticle' ? stampVersions(db, input[0] as AdminArticle, actor) : [];
   if (method === 'updateMedia') input = [lockMediaFields(db, input[0] as MediaAsset)];
-  if (method === 'deleteMedia') assertUnused(db, String(input[0]));
+  if (method === 'deleteMedia') {
+    assertUnused(db, String(input[0]));
+    if ((await editionUsesImage(`/img/${input[0]}/`, false)) || (await editionUsesImage(`/media/${input[0]}.`, false))) {
+      throw new AdminServiceError('This image is printed in an e-paper edition, so it is kept.', 'conflict');
+    }
+  }
   const result = await (service[method] as (...a: unknown[]) => Promise<unknown>)(...input);
   if (method === 'getSettings' && result) return withContactDefaults(result as SiteSettings);
   if (method === 'getDashboard' && restricted && result && typeof result === 'object') {
@@ -321,7 +328,7 @@ function assertUnused(db: Awaited<ReturnType<typeof loadDatabase>>, id: string) 
   if (users.length) {
     throw new AdminServiceError(`This image is used in ${users.length} article(s). Replace it there before deleting it.`, 'conflict');
   }
-  const ads = db.campaigns.filter((c) => markers.some((m) => c.creativeSrc.startsWith(m)));
+  const ads = db.campaigns.filter((c) => markers.some((m) => c.creativeSrc.startsWith(m) || c.creativeSrcMobile?.startsWith(m)));
   if (ads.length) throw new AdminServiceError(`This image is the creative of ${ads.length} campaign(s). Change it there before deleting it.`, 'conflict');
 }
 

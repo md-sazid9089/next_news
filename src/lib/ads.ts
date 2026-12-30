@@ -42,7 +42,8 @@ export function fillSlots(campaigns: Campaign[], now: number): AdSlots {
     live.filter((c) => c.placementId === placement).slice(0, groups.length).forEach((c, i) => {
       for (const key of groups[i]!) {
         const base = slots[key];
-        slots[key] = { ...base, id: `campaign-${c.id}`, src: sized(c.creativeSrc, base.width), alt: c.advertiser, href: c.href, campaignId: c.id, sponsored: c.sponsored };
+        const creative = key === 'campaignMobile' && c.creativeSrcMobile && UPLOADED.test(c.creativeSrcMobile) ? c.creativeSrcMobile : c.creativeSrc;
+        slots[key] = { ...base, id: `campaign-${c.id}`, src: sized(creative, base.width), alt: c.advertiser, href: c.href, campaignId: c.id, sponsored: c.sponsored };
       }
     });
   }

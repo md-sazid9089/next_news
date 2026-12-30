@@ -4,6 +4,8 @@ export interface StaticPage {
   paragraphs: string[];
   /** Placeholder pages describe features that need a backend or external service. */
   placeholder?: boolean;
+  /** Has its own route under `src/app/[locale]`; the entry only carries its name for links and the sitemap. */
+  ownRoute?: boolean;
 }
 
 export const staticPages: StaticPage[] = [
@@ -11,10 +13,10 @@ export const staticPages: StaticPage[] = [
   { slug: "contact-us", title: "Contact Us", paragraphs: ["For news tips, corrections, advertising and general enquiries, email us or message us on our official social media pages."] },
   { slug: "comment-policy", title: "Comment Policy", paragraphs: ["Readers are encouraged to keep discussion civil, relevant and free of personal attacks, hate speech and misinformation.", "Reader comments are not currently enabled."] },
   { slug: "apps", title: "Apps", placeholder: true, paragraphs: ["The Next News mobile apps are coming soon."] },
-  { slug: "archive", title: "Archive", placeholder: true, paragraphs: ["A date-based archive is coming soon. Use Today’s News or search to browse our stories."] },
-  { slug: "advertisement", title: "Advertisement", paragraphs: ["Advertising on The Next News is available in 300×250 sidebar units and full-width banner placements.", "Some advertisements currently shown are placeholder creatives and do not represent real businesses or offers."] },
+  { slug: "archive", title: "Archive", ownRoute: true, paragraphs: [] },
+  { slug: "advertisement", title: "Advertisement", ownRoute: true, paragraphs: [] },
   { slug: "conference-hall", title: "Conference Hall", placeholder: true, paragraphs: ["Conference hall booking is coming soon."] },
-  { slug: "e-paper", title: "E-paper", placeholder: true, paragraphs: ["The Next News e-paper is coming soon."] },
+  { slug: "e-paper", title: "E-paper", ownRoute: true, paragraphs: [] },
   { slug: "bangla", title: "বাংলা সংস্করণ", paragraphs: ["The entire site is available in Bangla. Use the বাংলা/English button in the navigation bar to switch languages."] },
   { slug: "account", title: "Account", placeholder: true, paragraphs: ["Reader accounts and subscriptions are coming soon."] },
   { slug: "privacy-policy", title: "Privacy Policy", paragraphs: ["The Next News uses a cookie to remember your preferred language. Reader accounts, comments and subscriptions are not currently offered, so we do not ask readers for personal data.", "To understand which stories readers find useful, we count page visits with our own anonymous statistics. Two first-party cookies hold random identifiers (one for up to 13 months, one for 30 minutes of inactivity); they are not shared with anyone or used for advertising profiles. We do not store IP addresses. If your browser sends Global Privacy Control or Do Not Track, these cookies are not set. Statistics are kept for a limited period and then deleted."] },

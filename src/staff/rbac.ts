@@ -24,6 +24,7 @@ export type Permission =
   | 'analytics.view'
   | 'activity.view'
   | 'ads.manage'
+  | 'epaper.manage'
   | 'settings.manage'
   | 'staff.manage'
   | 'keys.manage'
@@ -36,7 +37,7 @@ const EDITOR: Permission[] = [
   'article.write-any', 'article.publish', 'article.delete', 'article.assign', 'queue.view', 'homepage.manage', 'taxonomy.manage',
   'media.manage', 'analytics.view', 'activity.view',
 ];
-const SUPER_ADMIN: Permission[] = [...EDITOR, 'author.create', 'ads.manage', 'settings.manage', 'staff.manage', 'keys.manage', 'audit.view'];
+const SUPER_ADMIN: Permission[] = [...EDITOR, 'author.create', 'ads.manage', 'epaper.manage', 'settings.manage', 'staff.manage', 'keys.manage', 'audit.view'];
 
 export const ALL_PERMISSIONS: readonly Permission[] = [...new Set(SUPER_ADMIN)];
 
@@ -94,6 +95,19 @@ export const METHOD_PERMISSIONS: Record<string, Permission> = {
   saveCampaign: 'ads.manage',
   deleteCampaign: 'ads.manage',
   saveSettings: 'settings.manage',
+  listArchive: 'content.read',
+  listAdEnquiries: 'ads.manage',
+  updateAdEnquiry: 'ads.manage',
+  listEditions: 'epaper.manage',
+  getEdition: 'epaper.manage',
+  createEdition: 'epaper.manage',
+  setEditionPage: 'epaper.manage',
+  autofillEdition: 'epaper.manage',
+  editionCandidates: 'epaper.manage',
+  reviewEditionPage: 'epaper.manage',
+  publishEdition: 'epaper.manage',
+  withdrawEdition: 'epaper.manage',
+  deleteEdition: 'epaper.manage',
 };
 
 export function methodAllowed(role: Role, method: string): boolean {
@@ -115,6 +129,8 @@ export const PAGE_PERMISSIONS: Record<string, Permission> = {
   '/taxonomy': 'taxonomy.manage',
   '/analytics': 'analytics.view',
   '/advertisements': 'ads.manage',
+  '/archive': 'content.read',
+  '/epaper': 'epaper.manage',
   '/website-pages': 'settings.manage',
   '/settings': 'settings.manage',
   '/security': 'audit.view',

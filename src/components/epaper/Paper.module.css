@@ -1,0 +1,25 @@
+.page { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 1000 / 1500; overflow: hidden; background: #fdfdfb; color: #1b1b1b; text-align: left; letter-spacing: 0; }
+.en { --pf-head: var(--font-headline-serif), 'Times New Roman', serif; --pf-body: var(--font-ibm-plex-serif), Georgia, serif; --pf-ui: var(--font-inter), system-ui, sans-serif; --pf-weight: 650; }
+.bn { --pf-head: var(--font-bengali-serif), var(--font-headline-serif), serif; --pf-body: var(--font-bengali-serif), var(--font-ibm-plex-serif), serif; --pf-ui: var(--font-bengali-serif), var(--font-inter), sans-serif; --pf-weight: 600; }
+.masthead { position: absolute; left: 3.6cqw; right: 3.6cqw; top: 3.2cqw; height: 16.1cqw; border-bottom: 0.3cqw solid #111; }
+.masthead img { display: block; width: 56cqw; height: auto; margin: 0 auto; }
+.dateline { position: absolute; left: 0; right: 0; top: 12.05cqw; border-top: 0.1cqw solid #111; padding-top: 0.5cqw; display: grid; grid-template-columns: 1fr auto 1fr; font: 400 1.35cqw/1.6 var(--pf-ui); color: #222; }
+.dateline span:last-child { text-align: right; }
+.running { position: absolute; left: 3.6cqw; right: 3.6cqw; top: 3.2cqw; height: 4.9cqw; border-bottom: 0.3cqw solid #111; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; font: 400 1.35cqw/1.4 var(--pf-ui); color: #222; }
+.running b { font: var(--pf-weight) 3.4cqw/3.8cqw var(--pf-head); color: #111; }
+.running span:last-child { text-align: right; }
+.picture, .headline, .deck, .column, .greek, .more, .hit { position: absolute; }
+.picture { overflow: hidden; background: #e9eaec; }
+.headline { font-family: var(--pf-head); font-weight: var(--pf-weight); color: #111; }
+.deck { font-family: var(--pf-body); color: #444; }
+.column { font-family: var(--pf-body); font-weight: 400; }
+.line { display: block; white-space: nowrap; }
+.justify { text-align-last: justify; }
+.greek { background-image: linear-gradient(transparent 32%, #c9ccd1 32%, #c9ccd1 68%, transparent 68%); }
+.more { font-family: var(--pf-ui); color: #172f4e; white-space: nowrap; }
+.ruleLeft { position: absolute; border-left: max(0.1cqw, 0.5px) solid #999; }
+.ruleTop { position: absolute; border-top: max(0.1cqw, 0.5px) solid #999; }
+.hit { cursor: pointer; }
+.hit:hover { background: rgb(23 47 78 / 0.07); }
+.hit[aria-pressed='true'] { background: rgb(23 47 78 / 0.1); outline: 0.3cqw solid #040d33; outline-offset: 0.3cqw; }
+.hit:focus-visible { outline: 0.3cqw solid #1d5fd1; outline-offset: 0.3cqw; }
